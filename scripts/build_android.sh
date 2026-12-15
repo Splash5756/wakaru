@@ -23,7 +23,7 @@ echo "==> Configuring Wakaru Android (arm64-v8a)..."
 "${QT_CMAKE}" -S "${REPO_ROOT}" -B "${BUILD_DIR}" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DANDROID_ABI=arm64-v8a \
-    -DANDROID_PLATFORM=android-26 \
+    -DANDROID_PLATFORM=android-28 \
     -DWAKARU_BUILD_TESTS=OFF \
     -DWAKARU_BUILD_DESKTOP=ON \
     -DWAKARU_BUILD_MOBILE_FFI=ON

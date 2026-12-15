@@ -135,7 +135,7 @@ elseif(ANDROID)
         QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_SOURCE_DIR}/mobile/android"
         QT_ANDROID_PACKAGE_NAME "com.wakaru.reader"
         QT_ANDROID_TARGET_SDK_VERSION 34
-        QT_ANDROID_MIN_SDK_VERSION 26
+        QT_ANDROID_MIN_SDK_VERSION 28
     )
 endif()
 
