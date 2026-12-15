@@ -6,7 +6,17 @@ find_package(PNG REQUIRED)
 find_package(JPEG REQUIRED)
 find_package(CURL REQUIRED)
 
-# Support both Windows vcpkg CONFIG packages and Linux/macOS pkg-config seamlessly.
+if(ANDROID)
+    set(WAKARU_DEFAULT_DESKTOP_CODECS OFF)
+else()
+    set(WAKARU_DEFAULT_DESKTOP_CODECS ON)
+endif()
+
+option(WAKARU_ENABLE_AVIF "Enable libavif image decoding" ${WAKARU_DEFAULT_DESKTOP_CODECS})
+option(WAKARU_ENABLE_POPPLER "Enable poppler-cpp PDF rendering/text extraction" ${WAKARU_DEFAULT_DESKTOP_CODECS})
+option(WAKARU_ENABLE_FFMPEG "Enable FFmpeg audiobook metadata/chapter parsing" ${WAKARU_DEFAULT_DESKTOP_CODECS})
+
+# Support Linux/macOS pkg-config, Windows MSYS2/vcpkg, and Android vcpkg seamlessly.
 find_package(PkgConfig QUIET)
 
 find_package(WebP CONFIG QUIET)
@@ -17,14 +27,6 @@ else()
     set(WAKARU_WEBP_TARGET PkgConfig::WEBP)
 endif()
 
-find_package(libavif CONFIG QUIET)
-if(TARGET avif)
-    set(WAKARU_AVIF_TARGET avif)
-else()
-    pkg_check_modules(AVIF REQUIRED IMPORTED_TARGET libavif)
-    set(WAKARU_AVIF_TARGET PkgConfig::AVIF)
-endif()
-
 find_package(pugixml CONFIG QUIET)
 if(TARGET pugixml::pugixml)
     set(WAKARU_PUGIXML_TARGET pugixml::pugixml)
@@ -33,28 +35,44 @@ else()
     set(WAKARU_PUGIXML_TARGET PkgConfig::PUGIXML)
 endif()
 
-pkg_check_modules(POPPLER_CPP QUIET IMPORTED_TARGET poppler-cpp)
-if(TARGET PkgConfig::POPPLER_CPP)
-    set(WAKARU_POPPLER_TARGET PkgConfig::POPPLER_CPP)
-else()
-    find_path(POPPLER_CPP_INCLUDE_DIR poppler/cpp/poppler-document.h REQUIRED)
-    find_library(POPPLER_CPP_LIBRARY NAMES poppler-cpp REQUIRED)
-    add_library(wakaru_poppler_cpp UNKNOWN IMPORTED)
-    set_target_properties(wakaru_poppler_cpp PROPERTIES
-        IMPORTED_LOCATION "${POPPLER_CPP_LIBRARY}"
-        INTERFACE_INCLUDE_DIRECTORIES "${POPPLER_CPP_INCLUDE_DIR}"
-    )
-    set(WAKARU_POPPLER_TARGET wakaru_poppler_cpp)
+set(WAKARU_OPTIONAL_TARGETS "")
+
+if(WAKARU_ENABLE_AVIF)
+    find_package(libavif CONFIG QUIET)
+    if(TARGET avif)
+        list(APPEND WAKARU_OPTIONAL_TARGETS avif)
+    else()
+        pkg_check_modules(AVIF REQUIRED IMPORTED_TARGET libavif)
+        list(APPEND WAKARU_OPTIONAL_TARGETS PkgConfig::AVIF)
+    endif()
 endif()
 
-pkg_check_modules(AVFORMAT QUIET IMPORTED_TARGET libavformat)
-pkg_check_modules(AVCODEC QUIET IMPORTED_TARGET libavcodec)
-pkg_check_modules(AVUTIL QUIET IMPORTED_TARGET libavutil)
-if(TARGET PkgConfig::AVFORMAT AND TARGET PkgConfig::AVCODEC AND TARGET PkgConfig::AVUTIL)
-    set(WAKARU_FFMPEG_TARGETS PkgConfig::AVFORMAT PkgConfig::AVCODEC PkgConfig::AVUTIL)
-else()
-    find_package(FFMPEG REQUIRED)
-    set(WAKARU_FFMPEG_TARGETS ${FFMPEG_LIBRARIES})
+if(WAKARU_ENABLE_POPPLER)
+    pkg_check_modules(POPPLER_CPP QUIET IMPORTED_TARGET poppler-cpp)
+    if(TARGET PkgConfig::POPPLER_CPP)
+        list(APPEND WAKARU_OPTIONAL_TARGETS PkgConfig::POPPLER_CPP)
+    else()
+        find_path(POPPLER_CPP_INCLUDE_DIR poppler/cpp/poppler-document.h REQUIRED)
+        find_library(POPPLER_CPP_LIBRARY NAMES poppler-cpp REQUIRED)
+        add_library(wakaru_poppler_cpp UNKNOWN IMPORTED)
+        set_target_properties(wakaru_poppler_cpp PROPERTIES
+            IMPORTED_LOCATION "${POPPLER_CPP_LIBRARY}"
+            INTERFACE_INCLUDE_DIRECTORIES "${POPPLER_CPP_INCLUDE_DIR}"
+        )
+        list(APPEND WAKARU_OPTIONAL_TARGETS wakaru_poppler_cpp)
+    endif()
+endif()
+
+if(WAKARU_ENABLE_FFMPEG)
+    pkg_check_modules(AVFORMAT QUIET IMPORTED_TARGET libavformat)
+    pkg_check_modules(AVCODEC QUIET IMPORTED_TARGET libavcodec)
+    pkg_check_modules(AVUTIL QUIET IMPORTED_TARGET libavutil)
+    if(TARGET PkgConfig::AVFORMAT AND TARGET PkgConfig::AVCODEC AND TARGET PkgConfig::AVUTIL)
+        list(APPEND WAKARU_OPTIONAL_TARGETS PkgConfig::AVFORMAT PkgConfig::AVCODEC PkgConfig::AVUTIL)
+    else()
+        find_package(FFMPEG REQUIRED)
+        list(APPEND WAKARU_OPTIONAL_TARGETS ${FFMPEG_LIBRARIES})
+    endif()
 endif()
 
 if(TARGET SQLite3::SQLite3)
@@ -101,6 +119,13 @@ add_library(wakaru_core STATIC
 
 add_library(wakaru::core ALIAS wakaru_core)
 
+target_compile_definitions(wakaru_core
+    PRIVATE
+        WAKARU_ENABLE_AVIF=$<BOOL:${WAKARU_ENABLE_AVIF}>
+        WAKARU_ENABLE_POPPLER=$<BOOL:${WAKARU_ENABLE_POPPLER}>
+        WAKARU_ENABLE_FFMPEG=$<BOOL:${WAKARU_ENABLE_FFMPEG}>
+)
+
 target_include_directories(wakaru_core
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -121,10 +146,8 @@ target_link_libraries(wakaru_core
         JPEG::JPEG
         CURL::libcurl
         ${WAKARU_WEBP_TARGET}
-        ${WAKARU_AVIF_TARGET}
-        ${WAKARU_POPPLER_TARGET}
         ${WAKARU_PUGIXML_TARGET}
-        ${WAKARU_FFMPEG_TARGETS}
+        ${WAKARU_OPTIONAL_TARGETS}
 )
 
 target_compile_features(wakaru_core PUBLIC cxx_std_20)

@@ -2,6 +2,7 @@
 
 #include "wakaru/core/natural_sort.hpp"
 
+#if !defined(WAKARU_ENABLE_FFMPEG) || WAKARU_ENABLE_FFMPEG
 extern "C" {
 #include <libavcodec/codec_id.h>
 #include <libavformat/avformat.h>
@@ -9,6 +10,7 @@ extern "C" {
 #include <libavutil/dict.h>
 #include <libavutil/log.h>
 }
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -20,6 +22,7 @@ namespace wakaru::audio {
 
 namespace {
 
+#if !defined(WAKARU_ENABLE_FFMPEG) || WAKARU_ENABLE_FFMPEG
 struct AvFormatDeleter {
     void operator()(AVFormatContext* ctx) const noexcept {
         if (ctx != nullptr) {
@@ -109,6 +112,7 @@ void parse_vorbis_chapter_tags(const AVDictionary* dict,
         out.push_back(std::move(ch));
     }
 }
+#endif
 
 }  // namespace
 
@@ -151,6 +155,14 @@ Result<AudiobookMetadata> FfmpegAudiobookReader::read_metadata(
             "Unsupported audiobook format: " + extension_lower(path));
     }
 
+#if defined(WAKARU_ENABLE_FFMPEG) && !WAKARU_ENABLE_FFMPEG
+    AudiobookMetadata meta;
+    meta.title = path.stem().string();
+    std::string ext = extension_lower(path);
+    if (!ext.empty() && ext.front() == '.') ext.erase(ext.begin());
+    meta.codec = ext;
+    return Result<AudiobookMetadata>::ok(std::move(meta));
+#else
     av_log_set_level(AV_LOG_QUIET);
 
     AVFormatContext* raw_ctx = nullptr;
@@ -243,6 +255,7 @@ Result<AudiobookMetadata> FfmpegAudiobookReader::read_metadata(
     }
 
     return Result<AudiobookMetadata>::ok(std::move(meta));
+#endif
 }
 
 }  // namespace wakaru::audio

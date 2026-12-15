@@ -2,13 +2,14 @@ name: Wakaru CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, build-action-fix]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   linux:
-    name: Linux (Core + Desktop + Mobile FFI + Tests)
+    name: Linux x64 (Core + Desktop + Mobile FFI + Tests)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -22,10 +23,13 @@ jobs:
             libpng-dev libjpeg-dev libwebp-dev libavif-dev \
             libcurl4-openssl-dev libpugixml-dev libpoppler-cpp-dev \
             libavformat-dev libavcodec-dev libavutil-dev ffmpeg \
-            libssl-dev catch2 \
-            qt6-base-dev qt6-declarative-dev qt6-svg-dev \
-            qt6-multimedia-dev qml6-module-qtquick qml6-module-qtquick-controls \
-            qml6-module-qtquick-layouts qml6-module-qtquick-dialogs
+            libssl-dev catch2 libgl1-mesa-dev libxkbcommon-dev
+
+      - name: Install Qt 6.8.2
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.2'
+          modules: 'qtmultimedia'
 
       - name: Configure
         run: |
@@ -46,69 +50,171 @@ jobs:
           QT_QPA_PLATFORM=offscreen ./build/desktop/wakaru \
             --data-dir /tmp/wakaru_ci_smoke --smoke-exit-ms 350
 
+      - name: Upload Linux Release Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wakaru-linux-x64
+          path: |
+            build/desktop/wakaru
+            build/mobile/libwakaru_ffi.so
+            mobile/include/wakaru_ffi.h
+
   windows:
-    name: Windows x64 (MSVC + vcpkg + Qt 6)
+    name: Windows x64 Portable (MSYS2 UCRT64 + Qt 6)
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Qt 6
-        uses: jurplel/install-qt-action@v4
+      - name: Setup MSYS2 UCRT64 with prebuilt Qt 6 & C++20 deps
+        uses: msys2/setup-msys2@v2
         with:
-          version: '6.8.2'
-          modules: 'qtmultimedia qt5compat'
-          archives: 'qtbase qtdeclarative qtsvg qtmultimedia qtshadertools'
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-sqlite3
+            mingw-w64-ucrt-x86_64-libarchive
+            mingw-w64-ucrt-x86_64-nlohmann-json
+            mingw-w64-ucrt-x86_64-libpng
+            mingw-w64-ucrt-x86_64-libjpeg-turbo
+            mingw-w64-ucrt-x86_64-libwebp
+            mingw-w64-ucrt-x86_64-libavif
+            mingw-w64-ucrt-x86_64-curl
+            mingw-w64-ucrt-x86_64-pugixml
+            mingw-w64-ucrt-x86_64-poppler
+            mingw-w64-ucrt-x86_64-ffmpeg
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-qt6-base
+            mingw-w64-ucrt-x86_64-qt6-declarative
+            mingw-w64-ucrt-x86_64-qt6-svg
+            mingw-w64-ucrt-x86_64-qt6-multimedia
 
-      - name: Enable MSVC Developer Shell
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-
-      - name: Configure & Build (vcpkg manifest)
-        shell: pwsh
+      - name: Configure & Build Windows Release
         run: |
-          cmake --preset windows-release
-          cmake --build --preset windows-release
+          cmake -S . -B build-win -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DWAKARU_BUILD_TESTS=OFF \
+            -DWAKARU_BUILD_DESKTOP=ON \
+            -DWAKARU_BUILD_MOBILE_FFI=OFF
+          cmake --build build-win
 
-      - name: Run Tests
-        shell: pwsh
-        run: ctest --preset windows-release
-
-      - name: Package Portable Windows Build
-        shell: pwsh
+      - name: Bundle Portable Windows Package (EXE + Qt6 + Runtime DLLs)
         run: |
-          New-Item -ItemType Directory -Force -Path dist/wakaru-win64 | Out-Null
-          Copy-Item build-windows/desktop/wakaru.exe dist/wakaru-win64/
-          windeployqt --qmldir desktop/qml --release dist/wakaru-win64/wakaru.exe
+          mkdir -p dist/wakaru-windows-x64
+          cp build-win/desktop/wakaru.exe dist/wakaru-windows-x64/
+          windeployqt6 --qmldir desktop/qml --release dist/wakaru-windows-x64/wakaru.exe
+          ldd dist/wakaru-windows-x64/wakaru.exe | awk '/\/ucrt64\/bin\// {print $3}' | sort -u | xargs -r -I{} cp -u "{}" dist/wakaru-windows-x64/
+          for pass in 1 2; do
+            for dll in dist/wakaru-windows-x64/*.dll dist/wakaru-windows-x64/*/*.dll; do
+              [ -f "$dll" ] || continue
+              ldd "$dll" 2>/dev/null | awk '/\/ucrt64\/bin\// {print $3}' | sort -u | xargs -r -I{} cp -u "{}" dist/wakaru-windows-x64/
+            done
+          done
+          ls -lh dist/wakaru-windows-x64/wakaru.exe
 
-      - name: Upload Windows Artifact
+      - name: Upload Windows Portable Artifact
         uses: actions/upload-artifact@v4
         with:
           name: wakaru-windows-x64
-          path: dist/wakaru-win64
+          path: dist/wakaru-windows-x64
 
-  mobile-ffi-check:
-    name: Mobile C FFI ABI Check
+  android:
+    name: Android arm64-v8a (Qt 6 APK + C FFI)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install core dependencies
+      - name: Install build helpers
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
-            build-essential cmake ninja-build pkg-config \
-            libsqlite3-dev libarchive-dev nlohmann-json3-dev \
-            libpng-dev libjpeg-dev libwebp-dev libavif-dev \
-            libcurl4-openssl-dev libpugixml-dev libpoppler-cpp-dev \
-            libavformat-dev libavcodec-dev libavutil-dev
+          sudo apt-get install -y ninja-build cmake pkg-config zip unzip curl tar
 
-      - name: Build libwakaru_ffi.so
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Qt 6.8.2 Host Tools (Linux)
+        uses: jurplel/install-qt-action@v4
+        id: qt_host
+        with:
+          version: '6.8.2'
+          host: 'linux'
+          target: 'desktop'
+          arch: 'linux_gcc_64'
+          modules: 'qtmultimedia'
+          install-deps: 'nosudo'
+
+      - name: Install Qt 6.8.2 for Android (arm64-v8a)
+        uses: jurplel/install-qt-action@v4
+        id: qt_android
+        with:
+          version: '6.8.2'
+          host: 'linux'
+          target: 'android'
+          arch: 'android_arm64_v8a'
+          modules: 'qtmultimedia'
+          install-deps: 'nosudo'
+
+      - name: Install Android SDK 34 & Build Tools
         run: |
-          cmake -S . -B build-ffi -G Ninja \
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          yes | "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-34" "build-tools;34.0.0" "ndk;26.1.10909125"
+          echo "ANDROID_NDK_ROOT=${SDK_ROOT}/ndk/26.1.10909125" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=${SDK_ROOT}/ndk/26.1.10909125" >> "$GITHUB_ENV"
+
+      - name: Build Android arm64-v8a C++ Dependencies via vcpkg
+        run: |
+          VCPKG_DIR="/usr/local/share/vcpkg"
+          (cd /tmp && "${VCPKG_DIR}/vcpkg" install \
+            sqlite3:arm64-android \
+            libarchive:arm64-android \
+            nlohmann-json:arm64-android \
+            libpng:arm64-android \
+            libjpeg-turbo:arm64-android \
+            libwebp:arm64-android \
+            curl:arm64-android \
+            pugixml:arm64-android \
+            openssl:arm64-android)
+          echo "VCPKG_ANDROID_PREFIX=${VCPKG_DIR}/installed/arm64-android" >> "$GITHUB_ENV"
+
+      - name: Configure & Build Android APK + libwakaru_ffi.so
+        run: |
+          "${{ steps.qt_android.outputs.qtdir }}/bin/qt-cmake" \
+            -S . -B build-android -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
+            -DQT_HOST_PATH="${{ steps.qt_host.outputs.qtdir }}" \
+            -DANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}" \
+            -DANDROID_NDK_ROOT="${ANDROID_NDK_ROOT}" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-26 \
+            -DCMAKE_FIND_ROOT_PATH="${VCPKG_ANDROID_PREFIX};${{ steps.qt_android.outputs.qtdir }}" \
             -DWAKARU_BUILD_TESTS=OFF \
-            -DWAKARU_BUILD_DESKTOP=OFF \
-            -DWAKARU_BUILD_MOBILE_FFI=ON
-          cmake --build build-ffi --target wakaru_ffi
-          ls -lh build-ffi/mobile/libwakaru_ffi.so
+            -DWAKARU_BUILD_DESKTOP=ON \
+            -DWAKARU_BUILD_MOBILE_FFI=ON \
+            -DWAKARU_ENABLE_AVIF=OFF \
+            -DWAKARU_ENABLE_POPPLER=OFF \
+            -DWAKARU_ENABLE_FFMPEG=OFF
+          cmake --build build-android --target wakaru wakaru_ffi apk
+
+      - name: Collect Android APK & FFI Artifact
+        run: |
+          mkdir -p dist/wakaru-android-arm64
+          find build-android -name "*.apk" -exec cp -v {} dist/wakaru-android-arm64/ \;
+          cp -v build-android/mobile/libwakaru_ffi.so dist/wakaru-android-arm64/
+          cp -v mobile/include/wakaru_ffi.h dist/wakaru-android-arm64/
+          ls -lh dist/wakaru-android-arm64/
+
+      - name: Upload Android arm64 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wakaru-android-arm64
+          path: dist/wakaru-android-arm64

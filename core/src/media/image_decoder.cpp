@@ -1,6 +1,8 @@
 #include "wakaru/media/image_decoder.hpp"
 
+#if !defined(WAKARU_ENABLE_AVIF) || WAKARU_ENABLE_AVIF
 #include <avif/avif.h>
+#endif
 #include <jpeglib.h>
 #include <png.h>
 #include <webp/decode.h>
@@ -264,6 +266,11 @@ Result<DecodedImage> NativeImageDecoder::decode_webp(std::span<const std::uint8_
 }
 
 Result<DecodedImage> NativeImageDecoder::decode_avif(std::span<const std::uint8_t> data) const {
+#if defined(WAKARU_ENABLE_AVIF) && !WAKARU_ENABLE_AVIF
+    (void)data;
+    return Result<DecodedImage>::err(ErrorCode::UnsupportedFormat,
+                                     "AVIF decoding is not enabled in this platform build");
+#else
     struct AvifDecoderDeleter {
         void operator()(avifDecoder* d) const noexcept {
             if (d != nullptr) {
@@ -324,6 +331,7 @@ Result<DecodedImage> NativeImageDecoder::decode_avif(std::span<const std::uint8_
     }
 
     return Result<DecodedImage>::ok(std::move(image));
+#endif
 }
 
 }  // namespace wakaru::media

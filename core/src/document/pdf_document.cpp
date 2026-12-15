@@ -1,5 +1,60 @@
 #include "wakaru/document/pdf_document.hpp"
 
+#if defined(WAKARU_ENABLE_POPPLER) && !WAKARU_ENABLE_POPPLER
+namespace poppler {
+class document {};
+}  // namespace poppler
+
+namespace wakaru::document {
+
+PdfDocument::PdfDocument() = default;
+PdfDocument::~PdfDocument() = default;
+
+Result<void> PdfDocument::open(const std::filesystem::path&) {
+    return Result<void>::err(ErrorCode::UnsupportedFormat,
+                             "PDF support is not enabled in this platform build");
+}
+void PdfDocument::close() {
+    std::scoped_lock lock(mutex_);
+    path_.clear();
+    page_count_ = 0;
+}
+bool PdfDocument::is_open() const noexcept { return false; }
+const std::filesystem::path& PdfDocument::source_path() const noexcept { return path_; }
+Result<DocumentMetadata> PdfDocument::metadata() const {
+    return Result<DocumentMetadata>::err(ErrorCode::UnsupportedFormat,
+                                         "PDF support is not enabled in this platform build");
+}
+std::size_t PdfDocument::page_count() const noexcept { return 0; }
+Result<std::vector<DocumentTocEntry>> PdfDocument::table_of_contents() const {
+    return Result<std::vector<DocumentTocEntry>>::ok({});
+}
+Result<std::string> PdfDocument::page_text(std::size_t) const {
+    return Result<std::string>::err(ErrorCode::UnsupportedFormat,
+                                    "PDF support is not enabled in this platform build");
+}
+Result<std::string> PdfDocument::select_text(std::size_t, std::size_t, std::size_t) const {
+    return Result<std::string>::err(ErrorCode::UnsupportedFormat,
+                                    "PDF support is not enabled in this platform build");
+}
+Result<std::string> PdfDocument::select_text_in_rect(std::size_t, const TextRect&) const {
+    return Result<std::string>::err(ErrorCode::UnsupportedFormat,
+                                    "PDF support is not enabled in this platform build");
+}
+Result<std::vector<TextBox>> PdfDocument::page_text_boxes(std::size_t) const {
+    return Result<std::vector<TextBox>>::ok({});
+}
+Result<media::DecodedImage> PdfDocument::render_page(std::size_t, double) const {
+    return Result<media::DecodedImage>::err(ErrorCode::UnsupportedFormat,
+                                            "PDF support is not enabled in this platform build");
+}
+Result<std::vector<SearchMatch>> PdfDocument::search(std::string_view, bool) const {
+    return Result<std::vector<SearchMatch>>::ok({});
+}
+
+}  // namespace wakaru::document
+#else
+
 #include <poppler/cpp/poppler-document.h>
 #include <poppler/cpp/poppler-image.h>
 #include <poppler/cpp/poppler-page-renderer.h>
@@ -323,3 +378,4 @@ Result<std::vector<SearchMatch>> PdfDocument::search(std::string_view query,
 }
 
 }  // namespace wakaru::document
+#endif
