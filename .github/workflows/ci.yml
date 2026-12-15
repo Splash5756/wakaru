@@ -141,22 +141,22 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Qt 6.8.2 Host Tools (Linux)
+      - name: Install Qt 6.8 Host Tools (Linux)
         uses: jurplel/install-qt-action@v4
         id: qt_host
         with:
-          version: '6.8.2'
+          version: '6.8.*'
           host: 'linux'
           target: 'desktop'
           arch: 'linux_gcc_64'
           modules: 'qtmultimedia'
           install-deps: 'false'
 
-      - name: Install Qt 6.8.2 for Android (arm64-v8a)
+      - name: Install Qt 6.8 for Android (arm64-v8a)
         uses: jurplel/install-qt-action@v4
         id: qt_android
         with:
-          version: '6.8.2'
+          version: '${{ steps.qt_host.outputs.version }}'
           host: 'linux'
           target: 'android'
           arch: 'android_arm64_v8a'
