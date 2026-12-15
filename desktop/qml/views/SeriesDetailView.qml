@@ -63,34 +63,37 @@ ScrollView {
         width: root.availableWidth
         spacing: Theme.spacingLg
 
-        // Top Navigation Bar
+        // Top Navigation Bar (compact icons on narrow phones so nothing clips!)
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.spacingSm
 
             WakaruButton {
-                text: L10n.t("common.back")
+                text: Theme.isCompact ? "" : L10n.t("common.back")
                 iconName: "arrow_left"
+                compact: Theme.isCompact
                 onClicked: root.backRequested()
             }
 
             Item { Layout.fillWidth: true }
 
             WakaruButton {
-                text: L10n.t("series.add_chapter")
+                text: Theme.isCompact ? L10n.t("series.add_chapter") : L10n.t("series.add_chapter")
                 iconName: "plus"
                 primary: true
+                compact: Theme.isCompact
                 onClicked: root.addChapterRequested(root.seriesKey)
             }
 
             WakaruButton {
-                text: L10n.t("edit.title")
+                text: Theme.isCompact ? "" : L10n.t("edit.title")
                 iconName: "pencil"
+                compact: Theme.isCompact
                 onClicked: root.editSeriesRequested(root.seriesKey)
             }
         }
 
-        // Series Hero Overview Card
+        // Series Hero Overview Card (compact cover proportion on mobile portrait)
         WakaruCard {
             Layout.fillWidth: true
             implicitHeight: heroRow.implicitHeight + Theme.cardPadding * 2
@@ -98,13 +101,13 @@ ScrollView {
             RowLayout {
                 id: heroRow
                 anchors.fill: parent
-                anchors.margins: Theme.cardPadding
-                spacing: Theme.spacingLg
+                anchors.margins: Theme.isCompact ? Theme.spacingMd : Theme.cardPadding
+                spacing: Theme.isCompact ? Theme.spacingMd : Theme.spacingLg
 
                 // Cover Art
                 Rectangle {
-                    width: Theme.cardWidth * 0.86
-                    height: Theme.coverHeight * 0.92
+                    width: Theme.isCompact ? Theme.compactCardWidth * 0.68 : Theme.cardWidth * 0.86
+                    height: Theme.isCompact ? Theme.compactCardWidth * 0.98 : Theme.coverHeight * 0.92
                     radius: Theme.radiusMd
                     color: Theme.bgSidebar
                     border.width: Theme.borderWidth

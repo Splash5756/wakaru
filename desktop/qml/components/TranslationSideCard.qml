@@ -4,12 +4,14 @@ import QtQuick.Layouts
 import Wakaru.Core
 import Wakaru.Desktop
 
-// Floating side translation panel — always sits BESIDE manga/book content (never overlaid on artwork/text).
+// Adaptive translation panel: sits BESIDE content on desktop/tablet, and docks as a BOTTOM SHEET on portrait phones!
 WakaruCard {
     id: root
     implicitWidth: Theme.translationCardWidth
-    Layout.preferredWidth: Theme.translationCardWidth
-    Layout.fillHeight: true
+    Layout.fillWidth: Theme.isCompact
+    Layout.preferredWidth: Theme.isCompact ? -1 : Theme.translationCardWidth
+    Layout.fillHeight: !Theme.isCompact
+    Layout.preferredHeight: Theme.isCompact ? Math.max(Theme.cardHeight, parent ? parent.height * 0.42 : Theme.cardHeight) : -1
 
     property bool justCopied: false
 

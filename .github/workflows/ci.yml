@@ -205,10 +205,40 @@ jobs:
             -DWAKARU_ENABLE_FFMPEG=OFF
           cmake --build build-android --target wakaru wakaru_ffi apk
 
-      - name: Collect Android APK & FFI Artifact
+      - name: Sign & Collect Android APK + FFI Artifact
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           mkdir -p dist/wakaru-android-arm64
-          find build-android -name "*.apk" -exec cp -v {} dist/wakaru-android-arm64/ \;
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          BUILD_TOOLS="${SDK_ROOT}/build-tools/34.0.0"
+          UNSIGNED_APK="$(find build-android -name '*release-unsigned.apk' -o -name 'wakaru.apk' | head -n 1)"
+          "${BUILD_TOOLS}/zipalign" -f -p 4 "${UNSIGNED_APK}" /tmp/wakaru-aligned.apk
+          if [ -n "${ANDROID_KEYSTORE_BASE64}" ]; then
+            echo "${ANDROID_KEYSTORE_BASE64}" | base64 -d > /tmp/wakaru-release.jks
+            "${BUILD_TOOLS}/apksigner" sign --ks /tmp/wakaru-release.jks \
+              --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+              --key-pass env:ANDROID_KEY_PASSWORD \
+              --ks-key-alias "${ANDROID_KEY_ALIAS}" \
+              --out dist/wakaru-android-arm64/wakaru.apk /tmp/wakaru-aligned.apk
+            rm -f /tmp/wakaru-release.jks
+          else
+            # Ephemeral CI test key (never committed; for sideloading only)
+            EPHEM_PASS="$(openssl rand -hex 16)"
+            keytool -genkeypair -keystore /tmp/wakaru-ephemeral.jks \
+              -storepass "${EPHEM_PASS}" -keypass "${EPHEM_PASS}" \
+              -alias wakaru-ci -keyalg RSA -keysize 2048 -validity 365 \
+              -dname "CN=Wakaru CI, OU=Test, O=Wakaru, C=TR"
+            "${BUILD_TOOLS}/apksigner" sign --ks /tmp/wakaru-ephemeral.jks \
+              --ks-pass "pass:${EPHEM_PASS}" --key-pass "pass:${EPHEM_PASS}" \
+              --ks-key-alias wakaru-ci \
+              --out dist/wakaru-android-arm64/wakaru.apk /tmp/wakaru-aligned.apk
+            rm -f /tmp/wakaru-ephemeral.jks
+          fi
+          "${BUILD_TOOLS}/apksigner" verify --verbose dist/wakaru-android-arm64/wakaru.apk
           cp -v build-android/mobile/libwakaru_ffi.so dist/wakaru-android-arm64/
           cp -v mobile/include/wakaru_ffi.h dist/wakaru-android-arm64/
           ls -lh dist/wakaru-android-arm64/

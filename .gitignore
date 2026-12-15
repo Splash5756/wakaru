@@ -11,6 +11,8 @@ vcpkg_installed/
 *.db-shm
 *.db-wal
 *.vault
+*.jks
+*.keystore
 wakaru_data/
 \[TEST\]WatchFolder/
 

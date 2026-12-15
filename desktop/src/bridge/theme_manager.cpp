@@ -164,6 +164,12 @@ void ThemeManager::setCardDensity(const QString& v) {
     emit themeChanged();
 }
 
+void ThemeManager::setCompactLayout(bool compact) {
+    if (compact_layout_ == compact) return;
+    compact_layout_ = compact;
+    emit compactLayoutChanged();
+}
+
 void ThemeManager::applyPreset(const QString& preset_name) {
     if (preset_name == QStringLiteral("gece_bakir") || preset_name == QStringLiteral("dark")) {
         // Gece Bakir: Dark Patina + Copper Green & Honey

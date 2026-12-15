@@ -9,20 +9,51 @@ ApplicationWindow {
     visible: true
     width: 1260
     height: 820
-    minimumWidth: 920
-    minimumHeight: 620
+    minimumWidth: Qt.platform.os === "android" ? 320 : 920
+    minimumHeight: Qt.platform.os === "android" ? 480 : 620
     color: Theme.bgCanvas
     title: L10n.t("app.name") + " — " + L10n.t("app.tagline")
+
+    // Reactively switch between Desktop/Tablet wide layout and classic Android Portrait UI!
+    Binding {
+        target: ThemeEngine
+        property: "compactLayout"
+        value: window.width < 760
+    }
 
     property string activeSeriesKey: ""
     property bool viewingSeriesDetail: false
     // "" | "manga" | "document" | "audio"
     property string activeReaderMode: ""
+    // Used on compact mobile for full-screen top-level tabs: "home" | "library" | "bookmarks" | "statistics" | "settings"
+    property string activeMobileTab: "home"
     property string readerErrorBanner: ""
 
     readonly property bool isFocusFullscreen:
         (activeReaderMode === "manga" && MangaReader.focusMode)
         || (activeReaderMode === "document" && DocumentReader.focusMode)
+
+    // Handle Android hardware Back gesture cleanly!
+    onClosing: function(close) {
+        if (Qt.platform.os === "android") {
+            if (activeReaderMode.length > 0) {
+                exitActiveReader()
+                close.accepted = false
+                return
+            }
+            if (viewingSeriesDetail) {
+                viewingSeriesDetail = false
+                close.accepted = false
+                return
+            }
+            if (Theme.isCompact && activeMobileTab !== "home") {
+                activeMobileTab = "home"
+                NavModel.setCurrentTabId("home")
+                close.accepted = false
+                return
+            }
+        }
+    }
 
     // Clean, active-only keyboard shortcuts bound to ShortcutEngine
     Shortcut { sequence: L10n.shortcut("nav.home"); onActivated: window.navigatePage("home") }
@@ -34,6 +65,7 @@ ApplicationWindow {
     Shortcut { sequence: L10n.shortcut("app.cycle_theme"); onActivated: ThemeEngine.cyclePreset() }
 
     function setFullscreenMode(enter) {
+        if (Qt.platform.os === "android") return
         if (enter) {
             window.visibility = Window.FullScreen
         } else if (window.visibility === Window.FullScreen) {
@@ -67,11 +99,22 @@ ApplicationWindow {
             exitActiveReader()
         }
         viewingSeriesDetail = false
+        if (Theme.isCompact) {
+            activeMobileTab = pageId
+            if (pageId === "statistics") StatsBridge.refresh()
+        }
         NavModel.setCurrentTabId(pageId)
     }
 
     function openOverlay(overlayId) {
         closeAllOverlays()
+        if (Theme.isCompact) {
+            if (activeReaderMode.length > 0) exitActiveReader()
+            viewingSeriesDetail = false
+            activeMobileTab = overlayId
+            if (overlayId === "statistics") StatsBridge.refresh()
+            return
+        }
         if (overlayId === "bookmarks") {
             bookmarksPopup.open()
         } else if (overlayId === "statistics") {
@@ -125,7 +168,6 @@ ApplicationWindow {
             return
         }
 
-        // Default exclusive rule: pause background audiobook unless Experimental Concurrent Audio is enabled!
         if (!TranslationBridge.experimentalConcurrentAudio && AudioPlayer.isPlaying) {
             AudioPlayer.pause()
         }
@@ -149,7 +191,6 @@ ApplicationWindow {
         }
     }
 
-    // If user disables Experimental Concurrent Audio while reading, pause background audio cleanly
     Connections {
         target: TranslationBridge
         function onConfigChanged() {
@@ -168,6 +209,14 @@ ApplicationWindow {
             if (activeReaderMode.length > 0) {
                 exitActiveReader()
             }
+            if (Theme.isCompact) {
+                const tid = NavModel.currentTabId
+                if (tid === "home" || tid === "library" || tid === "bookmarks"
+                        || tid === "statistics" || tid === "settings") {
+                    activeMobileTab = tid
+                }
+                return
+            }
             if (NavModel.currentTabId === "bookmarks") {
                 bookmarksPopup.open()
             } else if (NavModel.currentTabId === "statistics") {
@@ -183,17 +232,17 @@ ApplicationWindow {
         id: addWizard
     }
 
-    // Series Edit Modal (hover pencil on any series card or series page)
+    // Series Edit Modal
     SeriesEditModal {
         id: seriesEditModal
     }
 
-    // Chapter Edit Modal (pencil on any chapter row inside SeriesDetailView)
+    // Chapter Edit Modal
     ChapterEditModal {
         id: chapterEditModal
     }
 
-    // ==================== POPUP OVERLAYS (Bookmarks, Statistics, Settings) ====================
+    // ==================== DESKTOP POPUP OVERLAYS (Used on Wide Screens only) ====================
     Popup {
         id: bookmarksPopup
         modal: true
@@ -273,19 +322,30 @@ ApplicationWindow {
         }
     }
 
-    // ==================== MAIN FULL-PAGE WORKSPACE ====================
+    // ==================== MAIN WORKSPACE ====================
     // 0: Home | 1: Library | 2: Series Detail | 3: Manga Reader | 4: Document Reader | 5: Audiobook Player
+    // 6: Bookmarks (Mobile Full-Page) | 7: Statistics (Mobile Full-Page) | 8: Settings (Mobile Full-Page)
     StackLayout {
-        anchors.fill: parent
-        anchors.topMargin: window.isFocusFullscreen ? 0 : Theme.spacingLg
-        anchors.bottomMargin: window.isFocusFullscreen ? 0 : Theme.spacingLg
-        anchors.leftMargin: window.isFocusFullscreen ? 0 : Theme.spacingLg + Theme.spacingSm
-        anchors.rightMargin: window.isFocusFullscreen ? 0 : Theme.spacingLg + Theme.spacingSm
+        id: mainStack
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: mobileBottomNav.visible ? mobileBottomNav.top : parent.bottom
+        anchors.topMargin: window.isFocusFullscreen ? 0 : (Theme.isCompact ? Theme.mobilePageMargin : Theme.spacingLg)
+        anchors.bottomMargin: window.isFocusFullscreen ? 0 : (mobileBottomNav.visible ? Theme.spacingXs : Theme.spacingLg)
+        anchors.leftMargin: window.isFocusFullscreen ? 0 : (Theme.isCompact ? Theme.mobilePageMargin : Theme.spacingLg + Theme.spacingSm)
+        anchors.rightMargin: window.isFocusFullscreen ? 0 : (Theme.isCompact ? Theme.mobilePageMargin : Theme.spacingLg + Theme.spacingSm)
         currentIndex: {
             if (window.activeReaderMode === "manga") return 3
             if (window.activeReaderMode === "document") return 4
             if (window.activeReaderMode === "audio") return 5
             if (window.viewingSeriesDetail) return 2
+            if (Theme.isCompact) {
+                if (window.activeMobileTab === "bookmarks") return 6
+                if (window.activeMobileTab === "statistics") return 7
+                if (window.activeMobileTab === "settings") return 8
+                return window.activeMobileTab === "library" ? 1 : 0
+            }
             return NavModel.currentTabId === "home" ? 0 : 1
         }
 
@@ -346,9 +406,42 @@ ApplicationWindow {
                 window.activeReaderMode = ""
             }
         }
+
+        // Mobile Full-Screen Tabs (indices 6, 7, 8)
+        BookmarksView {
+            isPopup: false
+            onBackRequested: window.navigatePage("home")
+            onOpenBookmarkRequested: function(itemId, mediaType, formatExt, pageIndex) {
+                window.openMediaItem(itemId, mediaType, formatExt, pageIndex)
+            }
+        }
+
+        StatisticsView {
+            isPopup: false
+            onBackRequested: window.navigatePage("home")
+        }
+
+        SettingsView {
+            isPopup: false
+            onBackRequested: window.navigatePage("home")
+        }
     }
 
-    // Floating Mini Audiobook Bar (Experimental Concurrent Audio mode — sits cleanly in bottom-left!)
+    // Classic Android Bottom Navigation Bar (visible on portrait/compact screens outside readers!)
+    MobileBottomNav {
+        id: mobileBottomNav
+        z: 40
+        visible: Theme.isCompact && window.activeReaderMode.length === 0
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        activeTabId: window.viewingSeriesDetail ? "library" : window.activeMobileTab
+        onTabSelected: function(tabId) {
+            window.navigatePage(tabId)
+        }
+    }
+
+    // Floating Mini Audiobook Bar (Experimental Concurrent Audio mode)
     MiniAudioBar {
         id: miniAudioBar
         z: 35
@@ -356,20 +449,23 @@ ApplicationWindow {
                  && AudioPlayer.isLoaded
                  && !AudioPlayer.isOpen
                  && !window.isFocusFullscreen
+        width: Theme.isCompact ? Math.min(parent.width - Theme.spacingMd * 2, Theme.miniPlayerWidth) : Theme.miniPlayerWidth
         anchors.left: parent.left
-        anchors.bottom: parent.bottom
-        anchors.margins: Theme.spacingLg
+        anchors.bottom: mobileBottomNav.visible ? mobileBottomNav.top : parent.bottom
+        anchors.margins: Theme.isCompact ? Theme.spacingSm : Theme.spacingLg
         onOpenFullPlayerRequested: {
             AudioPlayer.openView()
             window.activeReaderMode = "audio"
         }
     }
 
-    // Floating background download progress panel (bottom-left, automatically stacks above MiniAudioBar)
+    // Floating background download progress panel
     DownloadProgressPanel {
         z: 30
         anchors.left: parent.left
-        anchors.bottom: miniAudioBar.visible ? miniAudioBar.top : parent.bottom
-        anchors.margins: Theme.spacingLg
+        anchors.bottom: miniAudioBar.visible
+                        ? miniAudioBar.top
+                        : (mobileBottomNav.visible ? mobileBottomNav.top : parent.bottom)
+        anchors.margins: Theme.isCompact ? Theme.spacingSm : Theme.spacingLg
     }
 }

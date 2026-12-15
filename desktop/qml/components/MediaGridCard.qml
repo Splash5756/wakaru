@@ -51,10 +51,10 @@ Rectangle {
         anchors.margins: Theme.spacingSm
         spacing: Theme.spacingXs
 
-        // Poster Cover Frame inside bordered card
+        // Poster Cover Frame inside bordered card (scales smoothly to any mobile/desktop card size)
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: Theme.coverHeight
+            Layout.fillHeight: true
             radius: Theme.radiusSm
             color: Theme.bgSidebar
             border.width: Theme.borderWidth
@@ -155,12 +155,12 @@ Rectangle {
         }
     }
 
-    // Hover Pencil Edit Button at top-right corner of the card
+    // Hover Pencil Edit Button (always visible & tappable on touch/compact mobile screens!)
     Rectangle {
         id: editBtn
         visible: root.showEditButton
-        opacity: hoverHandler.hovered ? 1.0 : 0.0
-        enabled: hoverHandler.hovered
+        opacity: (hoverHandler.hovered || Theme.isCompact) ? 1.0 : 0.0
+        enabled: hoverHandler.hovered || Theme.isCompact
         z: 10
         anchors.top: parent.top
         anchors.right: parent.right

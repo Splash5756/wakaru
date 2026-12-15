@@ -9,7 +9,15 @@ ColumnLayout {
     property bool isPopup: false
     signal backRequested()
     property int currentSubTab: 0
-    spacing: Theme.spacingLg
+    spacing: Theme.isCompact ? Theme.spacingMd : Theme.spacingLg
+
+    readonly property var settingsTabs: [
+        { idx: 0, labelKey: "settings.tab_appearance" },
+        { idx: 1, labelKey: "settings.tab_translation" },
+        { idx: 2, labelKey: "settings.tab_library" },
+        { idx: 3, labelKey: "settings.tab_shortcuts" },
+        { idx: 4, labelKey: "settings.tab_general" }
+    ]
 
     RowLayout {
         Layout.fillWidth: true
@@ -21,6 +29,7 @@ ColumnLayout {
         }
 
         WakaruButton {
+            visible: root.isPopup || !Theme.isCompact
             iconName: root.isPopup ? "close" : "arrow_left"
             text: root.isPopup ? "" : L10n.t("common.back")
             subtle: root.isPopup
@@ -29,26 +38,49 @@ ColumnLayout {
         }
     }
 
-    // Authentic 2-column Shoin Lounge settings layout
+    // Mobile Portrait: Classic Android horizontal scrollable pill category strip!
+    Flickable {
+        visible: Theme.isCompact
+        Layout.fillWidth: true
+        Layout.preferredHeight: Theme.controlHeight + Theme.spacingXs
+        contentWidth: mobileTabRow.implicitWidth
+        contentHeight: height
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+
+        Row {
+            id: mobileTabRow
+            spacing: Theme.spacingXs
+
+            Repeater {
+                model: root.settingsTabs
+                delegate: WakaruButton {
+                    required property var modelData
+                    text: L10n.t(modelData.labelKey)
+                    pill: true
+                    compact: true
+                    primary: root.currentSubTab === modelData.idx
+                    onClicked: root.currentSubTab = modelData.idx
+                }
+            }
+        }
+    }
+
+    // Desktop Wide: 2-column Shoin Lounge rail + sheet; Mobile Portrait: Full-width sheet!
     RowLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
         spacing: Theme.spacingLg
 
-        // Left vertical settings category rail (Shortcuts renamed, Sidebar Tabs removed!)
+        // Left vertical settings category rail (Desktop/Tablet wide only)
         ColumnLayout {
+            visible: !Theme.isCompact
             Layout.preferredWidth: Theme.settingsNavWidth
             Layout.alignment: Qt.AlignTop
             spacing: Theme.spacingXs / 2
 
             Repeater {
-                model: [
-                    { idx: 0, labelKey: "settings.tab_appearance" },
-                    { idx: 1, labelKey: "settings.tab_translation" },
-                    { idx: 2, labelKey: "settings.tab_library" },
-                    { idx: 3, labelKey: "settings.tab_shortcuts" },
-                    { idx: 4, labelKey: "settings.tab_general" }
-                ]
+                model: root.settingsTabs
 
                 delegate: Rectangle {
                     required property var modelData
@@ -86,7 +118,7 @@ ColumnLayout {
             }
         }
 
-        // Right spacious sheet container
+        // Spacious settings sheet container
         ScrollView {
             id: scroller
             Layout.fillWidth: true
@@ -95,7 +127,7 @@ ColumnLayout {
             contentWidth: availableWidth
 
             Item {
-                width: Math.min(scroller.availableWidth, 820)
+                width: Theme.isCompact ? scroller.availableWidth : Math.min(scroller.availableWidth, 820)
                 implicitHeight: subStack.implicitHeight
 
                 StackLayout {

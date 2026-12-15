@@ -758,6 +758,20 @@ TEST_CASE("Phase 5: MangaReader, DocumentReader, Side Translation Card cache, Au
     QCoreApplication::processEvents();
     REQUIRE(ap->isOpen());
 
+    // Test classic Android Portrait Mobile layout (390x844 Galaxy A73 proportions!)
+    controller.themeManager()->setCompactLayout(true);
+    for (const char* mtab : {"home", "library", "bookmarks", "statistics", "settings"}) {
+        QMetaObject::invokeMethod(root_win, "navigatePage", Q_ARG(QVariant, QVariant(mtab)));
+        QCoreApplication::processEvents();
+    }
+    QMetaObject::invokeMethod(root_win, "openMediaItem",
+                              Q_ARG(QVariant, QVariant::fromValue(manga_id)),
+                              Q_ARG(QVariant, QVariant("manga")),
+                              Q_ARG(QVariant, QVariant("DIR")),
+                              Q_ARG(QVariant, QVariant(0)));
+    QCoreApplication::processEvents();
+    controller.themeManager()->setCompactLayout(false);
+
     ap->stopAndUnload();
     dr->close();
     mr->close();

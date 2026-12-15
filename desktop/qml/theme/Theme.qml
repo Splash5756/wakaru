@@ -92,6 +92,13 @@ QtObject {
     readonly property int sliderTrackHeight: 5
     readonly property int sliderHandleSize: 16
 
+    // Reactive layout breakpoint (true on portrait phones / narrow windows < 760dp)
+    readonly property bool isCompact: ThemeEngine.compactLayout
+    readonly property int bottomNavHeight: 64
+    readonly property int mobilePageMargin: 12
+    readonly property int compactCardWidth: 146
+    readonly property int compactCardHeight: 248
+
     // Icon sizes
     readonly property int iconSm: 16
     readonly property int iconMd: 18

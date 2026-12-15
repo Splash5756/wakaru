@@ -27,6 +27,7 @@ ScrollView {
             }
 
             WakaruButton {
+                visible: root.isPopup || !Theme.isCompact
                 iconName: root.isPopup ? "close" : "arrow_left"
                 text: root.isPopup ? "" : L10n.t("common.back")
                 subtle: root.isPopup

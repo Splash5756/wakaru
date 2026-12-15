@@ -355,10 +355,12 @@ FocusScope {
             MangaReader.itemId, targetPage, xNorm, yNorm, wNorm, hNorm, MangaReader.seriesKey)
     }
 
-    // Outer split: Manga Canvas on left (with AI coordinate bubbles), Side Translation Card on right
-    RowLayout {
+    // Adaptive split: Side-by-side on Desktop/Tablet, Stacked with Bottom Sheet Translation Card on Portrait Phones!
+    GridLayout {
         anchors.fill: parent
-        spacing: Theme.spacingMd
+        columns: Theme.isCompact ? 1 : 2
+        columnSpacing: Theme.spacingMd
+        rowSpacing: Theme.spacingSm
 
         // ==================== MANGA READING CANVAS ====================
         Item {
@@ -567,7 +569,9 @@ FocusScope {
                         cache: false
                         smooth: true
                         fillMode: Image.PreserveAspectFit
-                        width: Math.min(webtoonList.width, Math.max(Theme.cardWidth * 2, webtoonList.width * 0.72 * MangaReader.zoomLevel))
+                        width: Theme.isCompact
+                               ? webtoonList.width * MangaReader.zoomLevel
+                               : Math.min(webtoonList.width, Math.max(Theme.cardWidth * 2, webtoonList.width * 0.72 * MangaReader.zoomLevel))
                         height: implicitWidth > 0 ? width * (implicitHeight / implicitWidth) : webtoonList.height * 0.85
 
                         // Click webtoon page ONLY toggles floating bars (no fullscreen!)
@@ -720,7 +724,7 @@ FocusScope {
                     spacing: Theme.spacingSm
 
                     WakaruButton {
-                        text: L10n.t("common.back")
+                        text: Theme.isCompact ? "" : L10n.t("common.back")
                         iconName: "arrow_left"
                         subtle: true
                         compact: true
@@ -730,7 +734,7 @@ FocusScope {
                     Text {
                         text: MangaReader.title
                         font.family: Theme.displayFontFamily
-                        font.pixelSize: Theme.fontSizeBody + 1
+                        font.pixelSize: Theme.isCompact ? Theme.fontSizeBody : (Theme.fontSizeBody + 1)
                         font.weight: Font.DemiBold
                         color: Theme.textPrimary
                         elide: Text.ElideRight
@@ -743,14 +747,14 @@ FocusScope {
                         color: Theme.bgCanvas
                         border.width: Theme.borderWidth
                         border.color: Theme.border
-                        implicitWidth: pgCntLbl.implicitWidth + Theme.spacingMd
+                        implicitWidth: pgCntLbl.implicitWidth + (Theme.isCompact ? Theme.spacingSm : Theme.spacingMd)
                         implicitHeight: pgCntLbl.implicitHeight + Theme.spacingXs
 
                         Text {
                             id: pgCntLbl
                             anchors.centerIn: parent
-                            text: L10n.t("reader.page") + " " + (MangaReader.currentPage + 1)
-                                  + " / " + MangaReader.pageCount
+                            text: (Theme.isCompact ? "" : (L10n.t("reader.page") + " "))
+                                  + (MangaReader.currentPage + 1) + " / " + MangaReader.pageCount
                             font.family: Theme.monoFontFamily
                             font.pixelSize: Theme.fontSizeCaption
                             color: Theme.textSecondary
@@ -759,15 +763,18 @@ FocusScope {
 
                     WakaruButton {
                         iconName: "bookmarks"
-                        text: MangaReader.isBookmarkedCurrentPage
-                              ? L10n.t("reader.bookmark_added")
-                              : L10n.t("reader.bookmark_add")
+                        text: Theme.isCompact
+                              ? ""
+                              : (MangaReader.isBookmarkedCurrentPage
+                                 ? L10n.t("reader.bookmark_added")
+                                 : L10n.t("reader.bookmark_add"))
                         primary: MangaReader.isBookmarkedCurrentPage
                         compact: true
                         onClicked: MangaReader.toggleBookmark()
                     }
 
                     WakaruButton {
+                        visible: Qt.platform.os !== "android"
                         iconName: root.isFullscreen ? "minimize" : "maximize"
                         subtle: true
                         compact: true
@@ -852,12 +859,13 @@ FocusScope {
                         }
                     }
 
-                    // Row 2: Reading Mode, Spread Direction, Fit, Zoom, Overlay Eye, Select Region, Translate Page
+                    // Row 2: Reading Mode, Fit, Zoom, Overlay Eye, Save Page, Unified Translate
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Theme.spacingXs
 
                         SegmentedControl {
+                            visible: !Theme.isCompact
                             currentId: MangaReader.readingMode
                             options: [
                                 { id: "single", label: L10n.t("reader.mode_single") },
@@ -872,8 +880,29 @@ FocusScope {
                             }
                         }
 
+                        // Compact Mobile Mode Cycle Pill (Single -> Webtoon -> Double)
                         WakaruButton {
-                            visible: MangaReader.readingMode === "double"
+                            visible: Theme.isCompact
+                            text: MangaReader.readingMode === "webtoon"
+                                  ? L10n.t("reader.mode_webtoon")
+                                  : (MangaReader.readingMode === "double"
+                                     ? L10n.t("reader.mode_double")
+                                     : L10n.t("reader.mode_single"))
+                            compact: true
+                            pill: true
+                            onClicked: {
+                                const next = MangaReader.readingMode === "single"
+                                             ? "webtoon"
+                                             : (MangaReader.readingMode === "webtoon" ? "double" : "single")
+                                MangaReader.readingMode = next
+                                if (next === "webtoon") {
+                                    webtoonList.positionViewAtIndex(MangaReader.currentPage, ListView.Beginning)
+                                }
+                            }
+                        }
+
+                        WakaruButton {
+                            visible: !Theme.isCompact && MangaReader.readingMode === "double"
                             text: MangaReader.readingDirection === "rtl"
                                   ? L10n.t("reader.dir_rtl")
                                   : L10n.t("reader.dir_ltr")
@@ -894,6 +923,7 @@ FocusScope {
                         }
 
                         WakaruButton {
+                            visible: !Theme.isCompact
                             iconName: "zoom_out"
                             subtle: true
                             compact: true
@@ -901,6 +931,7 @@ FocusScope {
                         }
 
                         Text {
+                            visible: !Theme.isCompact
                             text: Math.round(MangaReader.zoomLevel * 100) + "%"
                             font.family: Theme.monoFontFamily
                             font.pixelSize: Theme.fontSizeCaption
@@ -908,6 +939,7 @@ FocusScope {
                         }
 
                         WakaruButton {
+                            visible: !Theme.isCompact
                             iconName: "zoom_in"
                             subtle: true
                             compact: true
@@ -926,7 +958,7 @@ FocusScope {
 
                         // Save SINGLE page with translated bubbles baked into PNG/JPG
                         WakaruButton {
-                            text: L10n.t("reader.save_page")
+                            text: Theme.isCompact ? "" : L10n.t("reader.save_page")
                             iconName: "download"
                             compact: true
                             onClicked: savePageDialog.open()

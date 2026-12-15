@@ -110,14 +110,16 @@ Item {
                 ListView {
                     visible: root.recentItems.length > 0
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.cardHeight + Theme.spacingXs
+                    Layout.preferredHeight: (Theme.isCompact ? Theme.compactCardHeight : Theme.cardHeight) + Theme.spacingXs
                     orientation: ListView.Horizontal
-                    spacing: Theme.spacingMd
+                    spacing: Theme.isCompact ? Theme.spacingSm : Theme.spacingMd
                     clip: true
                     model: root.recentItems
 
                     delegate: MediaGridCard {
                         required property var modelData
+                        width: Theme.isCompact ? Theme.compactCardWidth : Theme.cardWidth
+                        height: Theme.isCompact ? Theme.compactCardHeight : Theme.cardHeight
                         title: modelData.title
                         subtitle: "p." + (modelData.pageIndex + 1) + " / " + modelData.totalPages
                         formatTag: modelData.formatExt || modelData.mediaType.toUpperCase()
@@ -251,7 +253,7 @@ Item {
             // 3. AniList / MAL Trending & News Feed
             WakaruCard {
                 Layout.fillWidth: true
-                Layout.bottomMargin: Theme.fabSize + Theme.spacingLg
+                Layout.bottomMargin: Theme.isCompact ? Theme.spacingMd : (Theme.fabSize + Theme.spacingLg)
                 implicitHeight: feedCol.implicitHeight + Theme.cardPadding * 2
 
                 ColumnLayout {
@@ -296,7 +298,7 @@ Item {
                     GridLayout {
                         visible: WebSourceBridge.homeNews.length > 0
                         Layout.fillWidth: true
-                        columns: 2
+                        columns: Theme.isCompact ? 1 : 2
                         columnSpacing: Theme.spacingSm
                         rowSpacing: Theme.spacingSm
 
@@ -368,8 +370,9 @@ Item {
         }
     }
 
-    // Unified 3-Line Circular Floating Menu (Library, Bookmarks, Statistics, Settings!)
+    // Unified 3-Line Circular Floating Menu (Desktop/Tablet only; mobile uses MobileBottomNav!)
     FloatingMenuFab {
+        visible: !Theme.isCompact
         primaryNavId: "library"
         primaryNavIcon: "library"
         primaryNavLabelKey: "nav.library"

@@ -10,9 +10,9 @@ Popup {
     modal: true
     focus: true
     anchors.centerIn: parent
-    width: Math.min(parent ? parent.width - Theme.spacingLg * 2 : 620, 620)
-    height: Math.min(parent ? parent.height - Theme.spacingLg * 2 : 620, 620)
-    padding: Theme.cardPadding + 4
+    width: Math.min(parent ? parent.width - (Theme.isCompact ? Theme.spacingSm * 2 : Theme.spacingLg * 2) : 620, 620)
+    height: Math.min(parent ? parent.height - (Theme.isCompact ? Theme.spacingMd * 2 : Theme.spacingLg * 2) : 620, 620)
+    padding: Theme.isCompact ? Theme.spacingMd : (Theme.cardPadding + 4)
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     property string seriesKey: ""

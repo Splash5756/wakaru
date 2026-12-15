@@ -51,6 +51,7 @@ class ThemeManager final : public QObject {
     Q_PROPERTY(QString configPath READ configPath CONSTANT)
     Q_PROPERTY(QString lastStatus READ lastStatus NOTIFY lastStatusChanged)
     Q_PROPERTY(QVariantList presetPreviews READ presetPreviews CONSTANT)
+    Q_PROPERTY(bool compactLayout READ compactLayout WRITE setCompactLayout NOTIFY compactLayoutChanged)
 
 public:
     explicit ThemeManager(QString config_path = {}, QObject* parent = nullptr);
@@ -96,6 +97,7 @@ public:
     [[nodiscard]] QString configPath() const { return config_path_; }
     [[nodiscard]] QString lastStatus() const { return last_status_; }
     [[nodiscard]] QVariantList presetPreviews() const;
+    [[nodiscard]] bool compactLayout() const noexcept { return compact_layout_; }
 
     void setBgCanvas(const QString& v);
     void setBgSidebar(const QString& v);
@@ -118,6 +120,7 @@ public:
     void setBaseFontSize(int v);
     void setCornerRadius(int v);
     void setCardDensity(const QString& v);
+    void setCompactLayout(bool compact);
 
     Q_INVOKABLE void applyPreset(const QString& preset_name);
     Q_INVOKABLE void cyclePreset();
@@ -132,6 +135,7 @@ public:
 signals:
     void themeChanged();
     void lastStatusChanged();
+    void compactLayoutChanged();
 
 private:
     bool setColorField(QString& field, const QString& value);
@@ -176,6 +180,7 @@ private:
     int base_font_size_ = 14;
     int corner_radius_ = 12;
     QString card_density_ = QStringLiteral("comfortable");
+    bool compact_layout_ = false;
 };
 
 }  // namespace wakaru::desktop

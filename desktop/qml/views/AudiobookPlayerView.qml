@@ -21,10 +21,10 @@ Item {
             spacing: Theme.spacingSm
 
             WakaruButton {
-                text: L10n.t("common.back")
+                text: Theme.isCompact ? "" : L10n.t("common.back")
                 iconName: "arrow_left"
+                compact: Theme.isCompact
                 onClicked: {
-                    // When Experimental Concurrent Audio is ON, keep playing in the background (MiniAudioBar takes over)!
                     AudioPlayer.closeView(!TranslationBridge.experimentalConcurrentAudio)
                     root.backRequested()
                 }
@@ -64,20 +64,22 @@ Item {
             }
         }
 
-        // Main Two-Column Shoin Lounge Audio Layout
-        RowLayout {
+        // Adaptive Audio Layout: Side-by-side on Desktop/Tablet, Vertically Stacked on Portrait Phones!
+        GridLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: Theme.spacingLg
+            columns: Theme.isCompact ? 1 : 2
+            columnSpacing: Theme.spacingLg
+            rowSpacing: Theme.spacingMd
 
-            // Left: Cover + Transport + Speed + Sleep Timer
+            // Left/Top: Cover + Transport + Speed + Sleep Timer
             WakaruCard {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
                 ScrollView {
                     anchors.fill: parent
-                    anchors.margins: Theme.cardPadding
+                    anchors.margins: Theme.isCompact ? Theme.spacingMd : Theme.cardPadding
                     clip: true
                     contentWidth: availableWidth
 
@@ -88,8 +90,8 @@ Item {
                         // Cover Art Card
                         Rectangle {
                             Layout.alignment: Qt.AlignHCenter
-                            width: Theme.audioCoverSize
-                            height: Theme.audioCoverSize
+                            width: Theme.isCompact ? Theme.compactCardWidth : Theme.audioCoverSize
+                            height: Theme.isCompact ? Theme.compactCardWidth : Theme.audioCoverSize
                             radius: Theme.radiusLg
                             color: Theme.bgSidebar
                             border.width: Theme.borderWidth
@@ -439,10 +441,12 @@ Item {
                 }
             }
 
-            // Right: Chapters List Card
+            // Right/Bottom: Chapters List Card
             WakaruCard {
-                Layout.preferredWidth: Theme.translationCardWidth + Theme.spacingLg
-                Layout.fillHeight: true
+                Layout.fillWidth: Theme.isCompact
+                Layout.preferredWidth: Theme.isCompact ? -1 : (Theme.translationCardWidth + Theme.spacingLg)
+                Layout.fillHeight: !Theme.isCompact
+                Layout.preferredHeight: Theme.isCompact ? Theme.cardHeight * 0.72 : -1
 
                 ColumnLayout {
                     anchors.fill: parent

@@ -69,6 +69,7 @@ qt_add_qml_module(wakaru_desktop_lib
         qml/components/SectionHeader.qml
         qml/components/SegmentedControl.qml
         qml/components/FloatingMenuFab.qml
+        qml/components/MobileBottomNav.qml
         qml/components/DownloadProgressPanel.qml
         qml/components/QuickImportModal.qml
         qml/components/AddMediaWizardModal.qml

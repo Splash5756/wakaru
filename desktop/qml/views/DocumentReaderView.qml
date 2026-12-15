@@ -92,9 +92,9 @@ FocusScope {
         id: settingsPopover
         modal: false
         focus: true
-        x: Math.max(Theme.spacingMd, root.width - width - Theme.spacingLg * 2)
+        x: Theme.isCompact ? Theme.spacingSm : Math.max(Theme.spacingMd, root.width - width - Theme.spacingLg * 2)
         y: Theme.readerBarHeight + Theme.spacingLg
-        width: Theme.translationCardWidth
+        width: Math.min(root.width - Theme.spacingMd * 2, Theme.translationCardWidth)
         padding: Theme.cardPadding
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
@@ -271,9 +271,9 @@ FocusScope {
         id: searchPopover
         modal: false
         focus: true
-        x: Math.max(Theme.spacingMd, root.width - width - Theme.spacingLg * 2)
+        x: Theme.isCompact ? Theme.spacingSm : Math.max(Theme.spacingMd, root.width - width - Theme.spacingLg * 2)
         y: Theme.readerBarHeight + Theme.spacingLg
-        width: Theme.translationCardWidth + Theme.spacingLg
+        width: Math.min(root.width - Theme.spacingMd * 2, Theme.translationCardWidth + Theme.spacingLg)
         height: Math.min(root.height * 0.62, 420)
         padding: Theme.cardPadding
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
@@ -385,9 +385,9 @@ FocusScope {
         id: tocPopover
         modal: false
         focus: true
-        x: Theme.spacingLg
+        x: Theme.isCompact ? Theme.spacingSm : Theme.spacingLg
         y: Theme.readerBarHeight + Theme.spacingLg
-        width: Theme.translationCardWidth
+        width: Math.min(root.width - Theme.spacingMd * 2, Theme.translationCardWidth)
         height: Math.min(root.height * 0.62, 420)
         padding: Theme.cardPadding
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
@@ -462,10 +462,12 @@ FocusScope {
         }
     }
 
-    // ==================== MAIN SPLIT: DOCUMENT CONTENT + SIDE TRANSLATION CARD ====================
-    RowLayout {
+    // ==================== ADAPTIVE SPLIT: SIDE PANEL ON DESKTOP / BOTTOM SHEET ON MOBILE ====================
+    GridLayout {
         anchors.fill: parent
-        spacing: Theme.spacingMd
+        columns: Theme.isCompact ? 1 : 2
+        columnSpacing: Theme.spacingMd
+        rowSpacing: Theme.spacingSm
 
         Item {
             Layout.fillWidth: true
@@ -552,8 +554,8 @@ FocusScope {
                 TextArea {
                     id: docTextArea
                     width: textScroller.availableWidth
-                    leftPadding: DocumentReader.horizontalMargin
-                    rightPadding: DocumentReader.horizontalMargin
+                    leftPadding: Theme.isCompact ? Math.min(DocumentReader.horizontalMargin, Theme.spacingLg) : DocumentReader.horizontalMargin
+                    rightPadding: Theme.isCompact ? Math.min(DocumentReader.horizontalMargin, Theme.spacingLg) : DocumentReader.horizontalMargin
                     topPadding: Theme.spacingMd
                     bottomPadding: Theme.spacingLg
                     textFormat: TextEdit.RichText
@@ -587,7 +589,7 @@ FocusScope {
                     spacing: Theme.spacingXs
 
                     WakaruButton {
-                        text: L10n.t("common.back")
+                        text: Theme.isCompact ? "" : L10n.t("common.back")
                         iconName: "arrow_left"
                         subtle: true
                         compact: true
@@ -659,6 +661,7 @@ FocusScope {
                     }
 
                     WakaruButton {
+                        visible: Qt.platform.os !== "android"
                         iconName: root.isFullscreen ? "minimize" : "maximize"
                         subtle: true
                         compact: true

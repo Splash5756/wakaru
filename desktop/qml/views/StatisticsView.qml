@@ -26,12 +26,14 @@ ScrollView {
             }
 
             WakaruButton {
-                text: L10n.t("stats.refresh")
+                text: Theme.isCompact ? "" : L10n.t("stats.refresh")
                 iconName: "refresh"
+                compact: Theme.isCompact
                 onClicked: StatsBridge.refresh()
             }
 
             WakaruButton {
+                visible: root.isPopup || !Theme.isCompact
                 iconName: root.isPopup ? "close" : "arrow_left"
                 text: root.isPopup ? "" : L10n.t("common.back")
                 subtle: root.isPopup
@@ -43,9 +45,9 @@ ScrollView {
         // Top 3 spacious editorial KPI tiles + second row (screenshot 3 rhythm)
         GridLayout {
             Layout.fillWidth: true
-            columns: 3
-            columnSpacing: Theme.spacingMd
-            rowSpacing: Theme.spacingMd
+            columns: Theme.isCompact ? 2 : 3
+            columnSpacing: Theme.isCompact ? Theme.spacingSm : Theme.spacingMd
+            rowSpacing: Theme.isCompact ? Theme.spacingSm : Theme.spacingMd
 
             Repeater {
                 model: [
