@@ -62,7 +62,7 @@ ColumnLayout {
 
             GridLayout {
                 Layout.fillWidth: true
-                columns: 3
+                columns: Theme.isCompact ? 1 : 3
                 columnSpacing: Theme.spacingSm + 2
                 rowSpacing: Theme.spacingSm + 2
 
@@ -162,9 +162,11 @@ ColumnLayout {
             anchors.margins: Theme.cardPadding
             spacing: Theme.spacingSm
 
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacingSm
+                columns: Theme.isCompact ? 1 : 2
+                columnSpacing: Theme.spacingSm
+                rowSpacing: Theme.spacingSm
 
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -176,6 +178,7 @@ ColumnLayout {
                         font.pixelSize: Theme.fontSizeSubtitle
                         font.weight: Font.DemiBold
                         color: Theme.textPrimary
+                        Layout.fillWidth: true
                     }
 
                     Text {
@@ -188,22 +191,29 @@ ColumnLayout {
                     }
                 }
 
-                WakaruButton {
-                    text: L10n.t("settings.reset_theme")
-                    onClicked: ThemeEngine.resetToDefault()
-                }
+                RowLayout {
+                    Layout.alignment: Theme.isCompact ? Qt.AlignLeft : (Qt.AlignRight | Qt.AlignVCenter)
+                    spacing: Theme.spacingSm
 
-                WakaruButton {
-                    text: L10n.t("settings.save_theme")
-                    primary: true
-                    onClicked: ThemeEngine.saveToFile()
+                    WakaruButton {
+                        text: L10n.t("settings.reset_theme")
+                        compact: Theme.isCompact
+                        onClicked: ThemeEngine.resetToDefault()
+                    }
+
+                    WakaruButton {
+                        text: L10n.t("settings.save_theme")
+                        primary: true
+                        compact: Theme.isCompact
+                        onClicked: ThemeEngine.saveToFile()
+                    }
                 }
             }
 
             GridLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: Theme.spacingXs
-                columns: 3
+                columns: Theme.isCompact ? 2 : 3
                 columnSpacing: Theme.spacingSm
                 rowSpacing: Theme.spacingSm
 
@@ -320,9 +330,11 @@ ColumnLayout {
 
             Rectangle { Layout.fillWidth: true; height: Theme.borderWidth; color: Theme.border }
 
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacingMd
+                columns: Theme.isCompact ? 1 : 2
+                columnSpacing: Theme.spacingMd
+                rowSpacing: Theme.spacingXs
                 Text {
                     text: L10n.t("settings.font_family")
                     font.family: Theme.fontFamily
@@ -332,7 +344,8 @@ ColumnLayout {
                     Layout.fillWidth: true
                 }
                 WakaruTextField {
-                    Layout.preferredWidth: Theme.sidebarWidth
+                    Layout.fillWidth: Theme.isCompact
+                    Layout.preferredWidth: Theme.isCompact ? -1 : Theme.sidebarWidth
                     canvasFill: true
                     text: ThemeEngine.fontFamily
                     onEditingFinished: ThemeEngine.fontFamily = text
@@ -341,9 +354,11 @@ ColumnLayout {
 
             Rectangle { Layout.fillWidth: true; height: Theme.borderWidth; color: Theme.border }
 
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacingMd
+                columns: Theme.isCompact ? 1 : 2
+                columnSpacing: Theme.spacingMd
+                rowSpacing: Theme.spacingXs
                 Text {
                     text: L10n.t("settings.display_font_family")
                     font.family: Theme.fontFamily
@@ -353,7 +368,8 @@ ColumnLayout {
                     Layout.fillWidth: true
                 }
                 WakaruTextField {
-                    Layout.preferredWidth: Theme.sidebarWidth
+                    Layout.fillWidth: Theme.isCompact
+                    Layout.preferredWidth: Theme.isCompact ? -1 : Theme.sidebarWidth
                     canvasFill: true
                     text: ThemeEngine.displayFontFamily
                     onEditingFinished: ThemeEngine.displayFontFamily = text
@@ -362,55 +378,71 @@ ColumnLayout {
 
             Rectangle { Layout.fillWidth: true; height: Theme.borderWidth; color: Theme.border }
 
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacingSm
+                columns: Theme.isCompact ? 1 : 2
+                columnSpacing: Theme.spacingSm
+                rowSpacing: Theme.spacingXs
                 Text {
                     text: L10n.t("settings.font_size") + " (" + ThemeEngine.baseFontSize + "px)"
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeBody
                     font.weight: Font.Medium
                     color: Theme.textPrimary
-                    Layout.preferredWidth: Theme.sidebarWidth * 0.9
+                    Layout.fillWidth: Theme.isCompact
+                    Layout.preferredWidth: Theme.isCompact ? -1 : Theme.sidebarWidth * 0.9
                 }
-                Slider {
+                RowLayout {
                     Layout.fillWidth: true
-                    from: 11; to: 20; stepSize: 1
-                    value: ThemeEngine.baseFontSize
-                    onMoved: ThemeEngine.baseFontSize = Math.round(value)
+                    spacing: Theme.spacingXs
+                    Slider {
+                        Layout.fillWidth: true
+                        from: 11; to: 20; stepSize: 1
+                        value: ThemeEngine.baseFontSize
+                        onMoved: ThemeEngine.baseFontSize = Math.round(value)
+                    }
+                    WakaruButton { text: "-"; compact: true; onClicked: ThemeEngine.baseFontSize = ThemeEngine.baseFontSize - 1 }
+                    WakaruButton { text: "+"; compact: true; onClicked: ThemeEngine.baseFontSize = ThemeEngine.baseFontSize + 1 }
                 }
-                WakaruButton { text: "-"; compact: true; onClicked: ThemeEngine.baseFontSize = ThemeEngine.baseFontSize - 1 }
-                WakaruButton { text: "+"; compact: true; onClicked: ThemeEngine.baseFontSize = ThemeEngine.baseFontSize + 1 }
             }
 
             Rectangle { Layout.fillWidth: true; height: Theme.borderWidth; color: Theme.border }
 
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacingSm
+                columns: Theme.isCompact ? 1 : 2
+                columnSpacing: Theme.spacingSm
+                rowSpacing: Theme.spacingXs
                 Text {
                     text: L10n.t("settings.radius") + " (" + ThemeEngine.cornerRadius + "px)"
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeBody
                     font.weight: Font.Medium
                     color: Theme.textPrimary
-                    Layout.preferredWidth: Theme.sidebarWidth * 0.9
+                    Layout.fillWidth: Theme.isCompact
+                    Layout.preferredWidth: Theme.isCompact ? -1 : Theme.sidebarWidth * 0.9
                 }
-                Slider {
+                RowLayout {
                     Layout.fillWidth: true
-                    from: 0; to: 24; stepSize: 2
-                    value: ThemeEngine.cornerRadius
-                    onMoved: ThemeEngine.cornerRadius = Math.round(value)
+                    spacing: Theme.spacingXs
+                    Slider {
+                        Layout.fillWidth: true
+                        from: 0; to: 24; stepSize: 2
+                        value: ThemeEngine.cornerRadius
+                        onMoved: ThemeEngine.cornerRadius = Math.round(value)
+                    }
+                    WakaruButton { text: "-"; compact: true; onClicked: ThemeEngine.cornerRadius = ThemeEngine.cornerRadius - 2 }
+                    WakaruButton { text: "+"; compact: true; onClicked: ThemeEngine.cornerRadius = ThemeEngine.cornerRadius + 2 }
                 }
-                WakaruButton { text: "-"; compact: true; onClicked: ThemeEngine.cornerRadius = ThemeEngine.cornerRadius - 2 }
-                WakaruButton { text: "+"; compact: true; onClicked: ThemeEngine.cornerRadius = ThemeEngine.cornerRadius + 2 }
             }
 
             Rectangle { Layout.fillWidth: true; height: Theme.borderWidth; color: Theme.border }
 
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacingSm
+                columns: Theme.isCompact ? 1 : 2
+                columnSpacing: Theme.spacingSm
+                rowSpacing: Theme.spacingXs
                 Text {
                     text: L10n.t("settings.density")
                     font.family: Theme.fontFamily
@@ -420,6 +452,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                 }
                 SegmentedControl {
+                    Layout.fillWidth: Theme.isCompact
                     currentId: ThemeEngine.cardDensity
                     options: [
                         { id: "compact", label: L10n.t("settings.density_compact") },
@@ -445,9 +478,11 @@ ColumnLayout {
             anchors.margins: Theme.cardPadding
             spacing: Theme.spacingSm
 
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacingSm
+                columns: Theme.isCompact ? 1 : 2
+                columnSpacing: Theme.spacingSm
+                rowSpacing: Theme.spacingSm
 
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -459,6 +494,7 @@ ColumnLayout {
                         font.pixelSize: Theme.fontSizeSubtitle
                         font.weight: Font.DemiBold
                         color: Theme.textPrimary
+                        Layout.fillWidth: true
                     }
 
                     Text {
@@ -466,24 +502,33 @@ ColumnLayout {
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeCaption
                         color: Theme.textMuted
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
                     }
                 }
 
-                SegmentedControl {
-                    currentId: root.exportFormat
-                    options: [
-                        { id: "qml", label: "Theme.qml" },
-                        { id: "json", label: "JSON" }
-                    ]
-                    onSelected: function(id) {
-                        root.exportFormat = id
-                    }
-                }
+                RowLayout {
+                    Layout.fillWidth: Theme.isCompact
+                    spacing: Theme.spacingSm
 
-                WakaruButton {
-                    text: L10n.t("common.copy")
-                    pill: true
-                    onClicked: ThemeEngine.copyToClipboard(tokenPreview.text)
+                    SegmentedControl {
+                        Layout.fillWidth: Theme.isCompact
+                        currentId: root.exportFormat
+                        options: [
+                            { id: "qml", label: "Theme.qml" },
+                            { id: "json", label: "JSON" }
+                        ]
+                        onSelected: function(id) {
+                            root.exportFormat = id
+                        }
+                    }
+
+                    WakaruButton {
+                        text: L10n.t("common.copy")
+                        pill: true
+                        compact: Theme.isCompact
+                        onClicked: ThemeEngine.copyToClipboard(tokenPreview.text)
+                    }
                 }
             }
 

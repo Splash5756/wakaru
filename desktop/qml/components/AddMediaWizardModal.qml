@@ -164,15 +164,14 @@ Popup {
 
     FileDialog {
         id: importFileDialog
-        fileMode: FileDialog.OpenFile
+        fileMode: FileDialog.OpenFiles
         nameFilters: [
             "Supported Media (*.cbz *.zip *.cbr *.rar *.cb7 *.7z *.cbt *.tar *.pdf *.epub *.docx *.txt *.md *.mp3 *.m4b *.flac *.ogg *.opus)",
             "All files (*)"
         ]
         onAccepted: {
-            const p = LibraryBridge.urlToLocalFile(selectedFile)
-            if (p.length > 0) {
-                LibraryBridge.importFileToSeries(p, root.activeSeriesKey, chapterTitleInput.text, root.activeMediaType)
+            if (selectedFiles.length > 0) {
+                LibraryBridge.importFilesToSeries(selectedFiles, root.activeSeriesKey, chapterTitleInput.text, root.activeMediaType)
                 chapterTitleInput.text = ""
             }
         }
@@ -249,7 +248,9 @@ Popup {
                     border.color: isCurrent ? Theme.accent : Theme.border
 
                     RowLayout {
-                        anchors.centerIn: parent
+                        anchors.fill: parent
+                        anchors.leftMargin: Theme.spacingXs
+                        anchors.rightMargin: Theme.spacingXs
                         spacing: Theme.spacingXs
 
                         Rectangle {
@@ -269,11 +270,13 @@ Popup {
                         }
 
                         Text {
+                            Layout.fillWidth: true
                             text: L10n.t(modelData.labelKey)
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeCaption
                             font.weight: isCurrent ? Font.DemiBold : Font.Medium
                             color: isCurrent ? Theme.accent : Theme.textSecondary
+                            elide: Text.ElideRight
                         }
                     }
                 }
@@ -324,6 +327,7 @@ Popup {
                 }
 
                 SegmentedControl {
+                    Layout.fillWidth: true
                     currentId: root.activeMediaType
                     options: [
                         { id: "manga", label: L10n.t("library.filter_manga") },
@@ -614,9 +618,11 @@ Popup {
             ColumnLayout {
                 spacing: Theme.spacingSm
 
-                RowLayout {
+                GridLayout {
                     Layout.fillWidth: true
-                    spacing: Theme.spacingSm
+                    columns: Theme.isCompact ? 1 : 2
+                    columnSpacing: Theme.spacingSm
+                    rowSpacing: Theme.spacingXs
 
                     Text {
                         text: L10n.t("wizard.chapter_name")
@@ -639,6 +645,7 @@ Popup {
                     spacing: Theme.spacingSm
 
                     SegmentedControl {
+                        Layout.fillWidth: Theme.isCompact
                         currentId: root.importSourceTab
                         options: [
                             { id: "local", label: L10n.t("wizard.src_local") },
@@ -648,7 +655,10 @@ Popup {
                         onSelected: function(id) { root.importSourceTab = id }
                     }
 
-                    Item { Layout.fillWidth: true }
+                    Item {
+                        visible: !Theme.isCompact
+                        Layout.fillWidth: true
+                    }
 
                     WakaruSpinner {
                         running: WebSourceBridge.busy
@@ -668,7 +678,7 @@ Popup {
 
                     ColumnLayout {
                         anchors.centerIn: parent
-                        width: parent.width - Theme.spacingLg * 2
+                        width: parent.width - (Theme.isCompact ? Theme.spacingMd * 2 : Theme.spacingLg * 2)
                         spacing: Theme.spacingMd
 
                         Text {
@@ -681,11 +691,15 @@ Popup {
                             Layout.fillWidth: true
                         }
 
-                        RowLayout {
+                        GridLayout {
                             Layout.alignment: Qt.AlignHCenter
-                            spacing: Theme.spacingSm
+                            Layout.fillWidth: Theme.isCompact
+                            columns: Theme.isCompact ? 1 : 2
+                            columnSpacing: Theme.spacingSm
+                            rowSpacing: Theme.spacingSm
 
                             WakaruButton {
+                                Layout.fillWidth: Theme.isCompact
                                 text: L10n.t("import.pick_file")
                                 iconName: "plus"
                                 primary: true
@@ -693,6 +707,7 @@ Popup {
                             }
 
                             WakaruButton {
+                                Layout.fillWidth: Theme.isCompact
                                 text: L10n.t("import.pick_folder")
                                 iconName: "folder"
                                 onClicked: watchFolderDialog.open()
@@ -883,20 +898,20 @@ Popup {
                         }
                     }
 
-                    RowLayout {
+                    Flow {
                         visible: WebSourceBridge.webImages.length > 0
                         Layout.fillWidth: true
                         spacing: Theme.spacingXs
 
                         Text {
+                            height: Theme.controlHeight
+                            verticalAlignment: Text.AlignVCenter
                             text: root.selectedWebCount + " / " + WebSourceBridge.webImages.length + " " + L10n.t("web.selected_suffix")
                             font.family: Theme.monoFontFamily
                             font.pixelSize: Theme.fontSizeCaption
                             font.weight: Font.DemiBold
                             color: Theme.accent
                         }
-
-                        Item { Layout.fillWidth: true }
 
                         WakaruButton {
                             text: L10n.t("web.select_all")
@@ -934,8 +949,8 @@ Popup {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         clip: true
-                        cellWidth: Theme.cardWidth * 0.68
-                        cellHeight: Theme.cardWidth * 0.88
+                        cellWidth: Math.max(96, Math.floor(width / (Theme.isCompact ? 2 : 4)))
+                        cellHeight: Math.round(cellWidth * 1.28)
                         model: WebSourceBridge.webImages
 
                         delegate: Item {

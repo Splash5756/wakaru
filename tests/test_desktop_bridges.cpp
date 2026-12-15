@@ -1,6 +1,7 @@
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "bridge/android_uri_helper.hpp"
 #include "bridge/app_controller.hpp"
 #include "bridge/audiobook_player_bridge.hpp"
 #include "bridge/document_reader_bridge.hpp"
@@ -758,12 +759,16 @@ TEST_CASE("Phase 5: MangaReader, DocumentReader, Side Translation Card cache, Au
     QCoreApplication::processEvents();
     REQUIRE(ap->isOpen());
 
-    // Test classic Android Portrait Mobile layout (390x844 Galaxy A73 proportions!)
+    // Test classic Android Portrait Mobile layout at narrow 360x780 phone dimensions!
+    root_win->setProperty("width", 360);
+    root_win->setProperty("height", 780);
     controller.themeManager()->setCompactLayout(true);
     for (const char* mtab : {"home", "library", "bookmarks", "statistics", "settings"}) {
         QMetaObject::invokeMethod(root_win, "navigatePage", Q_ARG(QVariant, QVariant(mtab)));
         QCoreApplication::processEvents();
     }
+    QMetaObject::invokeMethod(root_win, "openSeriesPage", Q_ARG(QVariant, QVariant("s_manga")));
+    QCoreApplication::processEvents();
     QMetaObject::invokeMethod(root_win, "openMediaItem",
                               Q_ARG(QVariant, QVariant::fromValue(manga_id)),
                               Q_ARG(QVariant, QVariant("manga")),
@@ -771,6 +776,34 @@ TEST_CASE("Phase 5: MangaReader, DocumentReader, Side Translation Card cache, Au
                               Q_ARG(QVariant, QVariant(0)));
     QCoreApplication::processEvents();
     controller.themeManager()->setCompactLayout(false);
+
+    // ---- Test F: Android SAF / Qt VFS URI materialization + multi-file import ----
+    {
+        const auto imports_dir = temp_dir / "uri_imports";
+        // Simulate a non-POSIX Qt VFS URI (like Android content:// opened through QFile)
+        const QString materialized =
+            materializeReadableFile(QStringLiteral(":/wakaru/i18n/tr.json"), imports_dir,
+                                    QStringLiteral("lang"));
+        REQUIRE(std::filesystem::exists(materialized.toStdString()));
+        REQUIRE(std::filesystem::file_size(materialized.toStdString()) > 100);
+
+        // Verify copyLocalFileToTarget writes cleanly to a new destination path
+        const auto copied_dst = temp_dir / "uri_exports" / "tr_copy.json";
+        REQUIRE(copyLocalFileToTarget(materialized.toStdString(),
+                                      QString::fromStdString(copied_dst.string())));
+        REQUIRE(std::filesystem::exists(copied_dst));
+        REQUIRE(std::filesystem::file_size(copied_dst) ==
+                std::filesystem::file_size(materialized.toStdString()));
+
+        // Verify LibraryBridge::importFilesToSeries handles multiple URLs cleanly
+        const auto batch_md = temp_dir / "batch_doc.md";
+        {
+            std::ofstream out(batch_md);
+            out << "# Batch Chapter\n\nAndroid import test.";
+        }
+        const QList<QUrl> urls = {QUrl::fromLocalFile(QString::fromStdString(batch_md.string()))};
+        REQUIRE(controller.libraryBridge()->importFilesToSeries(urls, "s_doc", "Batch 1", "book") == 1);
+    }
 
     ap->stopAndUnload();
     dr->close();

@@ -714,7 +714,7 @@ FocusScope {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.margins: Theme.spacingMd
+                anchors.margins: Theme.isCompact ? Theme.spacingSm : Theme.spacingMd
                 implicitHeight: Theme.readerBarHeight
 
                 RowLayout {
@@ -791,7 +791,7 @@ FocusScope {
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.margins: Theme.spacingMd
+                anchors.margins: Theme.isCompact ? Theme.spacingSm : Theme.spacingMd
                 implicitHeight: bottomBarCol.implicitHeight + Theme.spacingSm * 2
 
                 ColumnLayout {
@@ -967,7 +967,7 @@ FocusScope {
                         // Unified Translate button opening Region / Page / Chapter scope dialog
                         WakaruButton {
                             id: translateBtnAnchor
-                            text: L10n.t("reader.translate_btn")
+                            text: Theme.isCompact ? "" : L10n.t("reader.translate_btn")
                             iconName: "translate"
                             primary: true
                             compact: true

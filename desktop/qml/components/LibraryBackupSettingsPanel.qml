@@ -58,24 +58,29 @@ ColumnLayout {
 
             RowLayout {
                 Layout.fillWidth: true
+                spacing: Theme.spacingSm
                 Text {
                     text: L10n.t("library.watched_folders")
                     font.family: Theme.displayFontFamily
                     font.pixelSize: Theme.fontSizeSubtitle
                     font.weight: Font.DemiBold
                     color: Theme.textPrimary
+                    elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
                 WakaruButton {
-                    text: L10n.t("library.rescan")
+                    text: Theme.isCompact ? "" : L10n.t("library.rescan")
                     iconName: "refresh"
+                    compact: Theme.isCompact
                     onClicked: LibraryBridge.rescanAll()
                 }
             }
 
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacingSm
+                columns: Theme.isCompact ? 1 : 2
+                columnSpacing: Theme.spacingSm
+                rowSpacing: Theme.spacingXs
 
                 WakaruTextField {
                     id: folderInput
@@ -83,18 +88,28 @@ ColumnLayout {
                     Layout.fillWidth: true
                     placeholderText: L10n.t("library.folder_placeholder")
                 }
-                WakaruButton {
-                    text: L10n.t("common.browse")
-                    iconName: "folder"
-                    onClicked: watchFolderDialog.open()
-                }
-                WakaruButton {
-                    text: L10n.t("library.add_folder")
-                    iconName: "plus"
-                    primary: true
-                    onClicked: {
-                        if (LibraryBridge.scanWatchedFolder(folderInput.text, true)) {
-                            folderInput.text = ""
+
+                RowLayout {
+                    Layout.fillWidth: Theme.isCompact
+                    spacing: Theme.spacingSm
+
+                    WakaruButton {
+                        Layout.fillWidth: Theme.isCompact
+                        text: L10n.t("common.browse")
+                        iconName: "folder"
+                        compact: Theme.isCompact
+                        onClicked: watchFolderDialog.open()
+                    }
+                    WakaruButton {
+                        Layout.fillWidth: Theme.isCompact
+                        text: L10n.t("library.add_folder")
+                        iconName: "plus"
+                        primary: true
+                        compact: Theme.isCompact
+                        onClicked: {
+                            if (LibraryBridge.scanWatchedFolder(folderInput.text, true)) {
+                                folderInput.text = ""
+                            }
                         }
                     }
                 }
@@ -174,12 +189,16 @@ ColumnLayout {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeCaption
                 color: Theme.textMuted
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
             }
 
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: Theme.spacingXs
-                spacing: Theme.spacingSm
+                columns: Theme.isCompact ? 1 : 2
+                columnSpacing: Theme.spacingSm
+                rowSpacing: Theme.spacingXs
 
                 WakaruTextField {
                     id: backupPathInput
@@ -187,31 +206,40 @@ ColumnLayout {
                     Layout.fillWidth: true
                     placeholderText: L10n.t("settings.backup_path")
                 }
-                WakaruButton {
-                    text: L10n.t("common.browse")
-                    iconName: "folder"
-                    onClicked: exportBackupDialog.open()
-                }
-                WakaruButton {
-                    text: L10n.t("settings.export_backup")
-                    iconName: "download"
-                    primary: true
-                    onClicked: {
-                        if (backupPathInput.text.trim().length > 0) {
-                            StatsBridge.exportBackup(backupPathInput.text)
-                        } else {
-                            exportBackupDialog.open()
+
+                Flow {
+                    Layout.fillWidth: Theme.isCompact
+                    spacing: Theme.spacingXs
+
+                    WakaruButton {
+                        text: L10n.t("common.browse")
+                        iconName: "folder"
+                        compact: Theme.isCompact
+                        onClicked: exportBackupDialog.open()
+                    }
+                    WakaruButton {
+                        text: L10n.t("settings.export_backup")
+                        iconName: "download"
+                        primary: true
+                        compact: Theme.isCompact
+                        onClicked: {
+                            if (backupPathInput.text.trim().length > 0) {
+                                StatsBridge.exportBackup(backupPathInput.text)
+                            } else {
+                                exportBackupDialog.open()
+                            }
                         }
                     }
-                }
-                WakaruButton {
-                    text: L10n.t("settings.import_backup")
-                    iconName: "upload"
-                    onClicked: {
-                        if (backupPathInput.text.trim().length > 0) {
-                            StatsBridge.importBackup(backupPathInput.text)
-                        } else {
-                            importBackupDialog.open()
+                    WakaruButton {
+                        text: L10n.t("settings.import_backup")
+                        iconName: "upload"
+                        compact: Theme.isCompact
+                        onClicked: {
+                            if (backupPathInput.text.trim().length > 0) {
+                                StatsBridge.importBackup(backupPathInput.text)
+                            } else {
+                                importBackupDialog.open()
+                            }
                         }
                     }
                 }

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import Wakaru.Desktop
 
 Rectangle {
@@ -14,10 +15,12 @@ Rectangle {
     color: Theme.bgSidebar
     border.width: Theme.borderWidth
     border.color: Theme.border
+    clip: true
 
-    Row {
+    RowLayout {
         id: row
-        anchors.centerIn: parent
+        anchors.fill: parent
+        anchors.margins: Theme.spacingXs / 2
         spacing: Theme.spacingXs / 2
 
         Repeater {
@@ -26,8 +29,10 @@ Rectangle {
                 required property var modelData
                 readonly property bool isActive: root.currentId === modelData.id
 
-                height: root.implicitHeight - Theme.spacingXs
-                width: Math.max(lbl.implicitWidth + Theme.spacingMd * 1.4, Theme.controlHeight)
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumWidth: Theme.controlHeight
+                implicitWidth: lbl.implicitWidth + (Theme.isCompact ? Theme.spacingSm : Theme.spacingMd * 1.3)
                 radius: Theme.radiusPill
                 color: isActive ? Theme.bgInput : "transparent"
                 border.width: isActive ? Theme.borderWidth : 0
@@ -37,14 +42,18 @@ Rectangle {
 
                 Text {
                     id: lbl
-                    anchors.centerIn: parent
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.spacingXs
+                    anchors.rightMargin: Theme.spacingXs
                     text: modelData.label
                     font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeCaption
+                    font.pixelSize: Theme.isCompact ? Theme.fontSizeMicro : Theme.fontSizeCaption
                     font.weight: isActive ? Font.DemiBold : Font.Medium
                     color: isActive ? Theme.textPrimary : Theme.textSecondary
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                    maximumLineCount: 1
                 }
 
                 MouseArea {

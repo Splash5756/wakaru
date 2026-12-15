@@ -9,6 +9,8 @@ set(CMAKE_AUTORCC ON)
 
 # Static library holding all C++ QML bridges & bundled QML module (reused by desktop app + tests)
 qt_add_library(wakaru_desktop_lib STATIC
+    src/bridge/android_uri_helper.hpp
+    src/bridge/android_uri_helper.cpp
     src/bridge/svg_icon_provider.hpp
     src/bridge/svg_icon_provider.cpp
     src/bridge/web_image_provider.hpp

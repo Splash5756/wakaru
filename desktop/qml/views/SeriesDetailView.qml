@@ -146,14 +146,15 @@ ScrollView {
                         Layout.fillWidth: true
                     }
 
-                    RowLayout {
-                        spacing: Theme.spacingSm
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: Theme.spacingXs
 
                         Rectangle {
                             radius: Theme.radiusPill
                             color: Theme.accentSoft
-                            implicitWidth: mtLbl.implicitWidth + Theme.spacingMd
-                            implicitHeight: mtLbl.implicitHeight + Theme.spacingXs
+                            width: mtLbl.implicitWidth + Theme.spacingMd
+                            height: mtLbl.implicitHeight + Theme.spacingXs
 
                             Text {
                                 id: mtLbl
@@ -167,6 +168,8 @@ ScrollView {
                         }
 
                         Text {
+                            height: mtLbl.implicitHeight + Theme.spacingXs
+                            verticalAlignment: Text.AlignVCenter
                             text: root.chapters.length + " " + L10n.t("edit.items_suffix")
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeCaption
@@ -177,8 +180,8 @@ ScrollView {
                             visible: Boolean(root.seriesInfo.trackerProvider && root.seriesInfo.trackerProvider.length > 0)
                             radius: Theme.radiusPill
                             color: Theme.accentAiSoft
-                            implicitWidth: trBadge.implicitWidth + Theme.spacingMd
-                            implicitHeight: trBadge.implicitHeight + Theme.spacingXs
+                            width: trBadge.implicitWidth + Theme.spacingMd
+                            height: trBadge.implicitHeight + Theme.spacingXs
 
                             Text {
                                 id: trBadge
@@ -321,18 +324,34 @@ ScrollView {
                                 color: Theme.textMuted
                             }
 
-                            Text {
-                                text: modelData.title
-                                font.family: Theme.displayFontFamily
-                                font.pixelSize: Theme.fontSizeBody + 1
-                                font.weight: Font.Medium
-                                color: Theme.textPrimary
-                                elide: Text.ElideRight
+                            ColumnLayout {
                                 Layout.fillWidth: true
+                                spacing: 0
+
+                                Text {
+                                    text: modelData.title
+                                    font.family: Theme.displayFontFamily
+                                    font.pixelSize: Theme.fontSizeBody + (Theme.isCompact ? 0 : 1)
+                                    font.weight: Font.Medium
+                                    color: Theme.textPrimary
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
+
+                                Text {
+                                    visible: Theme.isCompact
+                                    text: (modelData.pageCount > 0 ? (modelData.pageCount + " " + L10n.t("library.pages") + " · ") : "")
+                                          + (modelData.formatExt || "")
+                                    font.family: Theme.monoFontFamily
+                                    font.pixelSize: Theme.fontSizeMicro
+                                    color: Theme.textMuted
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
                             }
 
                             Text {
-                                visible: modelData.pageCount > 0
+                                visible: !Theme.isCompact && modelData.pageCount > 0
                                 text: modelData.pageCount + " " + L10n.t("library.pages")
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSizeCaption
@@ -340,6 +359,7 @@ ScrollView {
                             }
 
                             Rectangle {
+                                visible: !Theme.isCompact
                                 radius: Theme.radiusPill
                                 color: Theme.bgCard
                                 border.width: Theme.borderWidth

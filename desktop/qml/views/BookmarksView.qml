@@ -105,27 +105,29 @@ ScrollView {
                             anchors.bottomMargin: Theme.spacingSm
                             spacing: Theme.spacingSm
 
-                            Text {
-                                text: modelData.itemTitle
-                                font.family: Theme.displayFontFamily
-                                font.pixelSize: Theme.fontSizeBody + 1
-                                font.weight: Font.DemiBold
-                                color: Theme.textPrimary
-                            }
-
-                            Text {
-                                visible: modelData.label.length > 0 || modelData.note.length > 0
-                                text: modelData.label + (modelData.note.length > 0 ? (" · " + modelData.note) : "")
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeCaption
-                                color: Theme.textSecondary
-                                elide: Text.ElideRight
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                            }
+                                spacing: Theme.spacingXs / 2
 
-                            Item {
-                                visible: modelData.label.length === 0 && modelData.note.length === 0
-                                Layout.fillWidth: true
+                                Text {
+                                    text: modelData.itemTitle
+                                    font.family: Theme.displayFontFamily
+                                    font.pixelSize: Theme.fontSizeBody + (Theme.isCompact ? 0 : 1)
+                                    font.weight: Font.DemiBold
+                                    color: Theme.textPrimary
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
+
+                                Text {
+                                    visible: modelData.label.length > 0 || modelData.note.length > 0
+                                    text: modelData.label + (modelData.note.length > 0 ? (" · " + modelData.note) : "")
+                                    font.family: Theme.fontFamily
+                                    font.pixelSize: Theme.fontSizeCaption
+                                    color: Theme.textSecondary
+                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                }
                             }
 
                             // Honey-gold page tag pill

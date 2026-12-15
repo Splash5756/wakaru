@@ -23,8 +23,8 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: Theme.spacingXs
-        anchors.rightMargin: Theme.spacingXs
+        anchors.leftMargin: Theme.spacingXs / 2
+        anchors.rightMargin: Theme.spacingXs / 2
         spacing: 0
 
         Repeater {
@@ -37,19 +37,25 @@ Rectangle {
             ]
 
             delegate: Item {
+                id: tabItem
                 required property var modelData
                 readonly property bool isSelected: root.activeTabId === modelData.id
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                clip: true
 
                 ColumnLayout {
-                    anchors.centerIn: parent
+                    anchors.fill: parent
+                    anchors.topMargin: Theme.spacingXs
+                    anchors.bottomMargin: Theme.spacingXs
+                    anchors.leftMargin: 2
+                    anchors.rightMargin: 2
                     spacing: Theme.spacingXs / 2
 
                     Rectangle {
                         Layout.alignment: Qt.AlignHCenter
-                        width: Theme.controlHeight + Theme.spacingMd
+                        width: Math.min(tabItem.width - Theme.spacingXs, Theme.controlHeight + Theme.spacingSm)
                         height: Theme.controlHeight - Theme.spacingXs
                         radius: Theme.radiusPill
                         color: isSelected ? Theme.accentSoft : "transparent"
@@ -65,7 +71,8 @@ Rectangle {
                     }
 
                     Text {
-                        Layout.alignment: Qt.AlignHCenter
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
                         text: L10n.t(modelData.labelKey)
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeMicro

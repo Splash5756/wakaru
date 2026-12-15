@@ -18,9 +18,11 @@ ColumnLayout {
             anchors.margins: Theme.cardPadding
             spacing: Theme.spacingXs
 
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacingMd
+                columns: Theme.isCompact ? 1 : 2
+                columnSpacing: Theme.spacingMd
+                rowSpacing: Theme.spacingXs
 
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -40,14 +42,13 @@ ColumnLayout {
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeCaption
                         color: Theme.textMuted
+                        wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }
                 }
 
-                Item { Layout.fillWidth: true }
-
                 WakaruButton {
-                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                    Layout.alignment: Theme.isCompact ? Qt.AlignLeft : (Qt.AlignRight | Qt.AlignVCenter)
                     text: L10n.t("settings.reset_shortcuts")
                     iconName: "refresh"
                     compact: true
@@ -77,12 +78,13 @@ ColumnLayout {
                             font.pixelSize: Theme.fontSizeBody
                             font.weight: Font.Medium
                             color: Theme.textPrimary
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
                         }
-                        Item { Layout.fillWidth: true }
                         WakaruTextField {
                             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                             canvasFill: true
-                            Layout.preferredWidth: Theme.sidebarWidth * 0.65
+                            Layout.preferredWidth: Theme.isCompact ? Theme.sidebarWidth * 0.5 : Theme.sidebarWidth * 0.65
                             text: sequence
                             placeholderText: L10n.t("settings.shortcut_placeholder")
                             onEditingFinished: ShortcutEngine.setShortcut(actionId, text)

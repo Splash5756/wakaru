@@ -1,5 +1,6 @@
 #include "bridge/library_bridge.hpp"
 
+#include "bridge/android_uri_helper.hpp"
 #include "wakaru/core/natural_sort.hpp"
 
 #include <archive.h>
@@ -475,7 +476,12 @@ bool LibraryBridge::scanWatchedFolder(const QString& folder_path, bool recursive
         setLastStatus(QStringLiteral("Folder path is empty"));
         return false;
     }
-    auto res = scanner_.scan_watched_folder(cleaned.toStdString(), recursive);
+    const std::filesystem::path imports_root =
+        series_meta_path_.isEmpty()
+            ? (std::filesystem::temp_directory_path() / "wakaru_imports")
+            : (std::filesystem::path(series_meta_path_.toStdString()).parent_path() / "imports");
+    const QString resolved = materializeReadableFolder(cleaned, imports_root);
+    auto res = scanner_.scan_watched_folder(resolved.toStdString(), recursive);
     if (!res) {
         setLastStatus(QString::fromStdString(res.error().message));
         return false;
@@ -519,7 +525,12 @@ bool LibraryBridge::importManualFile(const QString& source_path) {
         setLastStatus(QStringLiteral("Import path is empty"));
         return false;
     }
-    auto res = scanner_.import_manual_item(cleaned.toStdString());
+    const std::filesystem::path imports_root =
+        series_meta_path_.isEmpty()
+            ? (std::filesystem::temp_directory_path() / "wakaru_imports")
+            : (std::filesystem::path(series_meta_path_.toStdString()).parent_path() / "imports");
+    const QString resolved = materializeReadableFile(cleaned, imports_root, QStringLiteral("files"));
+    auto res = scanner_.import_manual_item(resolved.toStdString());
     if (!res) {
         setLastStatus(QString::fromStdString(res.error().message));
         return false;
@@ -538,7 +549,12 @@ bool LibraryBridge::importFileToSeries(const QString& source_path,
         setLastStatus(QStringLiteral("Import path is empty"));
         return false;
     }
-    auto res = scanner_.import_manual_item(cleaned.toStdString());
+    const std::filesystem::path imports_root =
+        series_meta_path_.isEmpty()
+            ? (std::filesystem::temp_directory_path() / "wakaru_imports")
+            : (std::filesystem::path(series_meta_path_.toStdString()).parent_path() / "imports");
+    const QString resolved = materializeReadableFile(cleaned, imports_root, QStringLiteral("files"));
+    auto res = scanner_.import_manual_item(resolved.toStdString());
     if (!res) {
         setLastStatus(QString::fromStdString(res.error().message));
         return false;
@@ -573,6 +589,27 @@ bool LibraryBridge::importFileToSeries(const QString& source_path,
     setLastStatus(QStringLiteral("Imported to series: ") +
                   QString::fromStdString(upd.value().title));
     return true;
+}
+
+int LibraryBridge::importFilesToSeries(const QList<QUrl>& file_urls,
+                                       const QString& series_key,
+                                       const QString& chapter_title,
+                                       const QString& media_type) {
+    int imported = 0;
+    const bool single = (file_urls.size() == 1);
+    for (const QUrl& u : file_urls) {
+        const QString p = normalizeDialogUrl(u);
+        if (p.isEmpty()) continue;
+        if (importFileToSeries(p, series_key, single ? chapter_title : QString{}, media_type)) {
+            ++imported;
+        }
+    }
+    if (file_urls.size() > 1) {
+        setLastStatus(QStringLiteral("Imported %1 / %2 file(s)")
+                          .arg(imported)
+                          .arg(file_urls.size()));
+    }
+    return imported;
 }
 
 bool LibraryBridge::assignItemToSeries(qint64 item_id,
@@ -761,17 +798,23 @@ bool LibraryBridge::setSeriesCover(const QString& series_key, const QString& ima
     const QString cleaned = image_path.trimmed();
     if (key.empty() || cleaned.isEmpty()) return false;
 
+    const std::filesystem::path imports_root =
+        series_meta_path_.isEmpty()
+            ? (std::filesystem::temp_directory_path() / "wakaru_imports")
+            : (std::filesystem::path(series_meta_path_.toStdString()).parent_path() / "imports");
+    const QString resolved = materializeReadableFile(cleaned, imports_root, QStringLiteral("covers"));
+
     std::string cover_dest;
     for (const auto& item : all_items_) {
         if (effectiveSeriesKey(item) != key) continue;
-        auto extracted = cover_extractor_.set_custom_cover(item.source_path, cleaned.toStdString());
+        auto extracted = cover_extractor_.set_custom_cover(item.source_path, resolved.toStdString());
         if (extracted) {
             cover_dest = extracted.value().string();
             (void)library_repo_.update_cover(item.id, cover_dest);
         }
     }
     if (cover_dest.empty()) {
-        auto extracted = cover_extractor_.set_custom_cover(key, cleaned.toStdString());
+        auto extracted = cover_extractor_.set_custom_cover(key, resolved.toStdString());
         if (!extracted) {
             setLastStatus(QString::fromStdString(extracted.error().message));
             return false;
@@ -926,8 +969,14 @@ bool LibraryBridge::setCustomCover(qint64 item_id, const QString& image_path) {
         setLastStatus(QStringLiteral("Library item not found"));
         return false;
     }
+    const std::filesystem::path imports_root =
+        series_meta_path_.isEmpty()
+            ? (std::filesystem::temp_directory_path() / "wakaru_imports")
+            : (std::filesystem::path(series_meta_path_.toStdString()).parent_path() / "imports");
+    const QString resolved =
+        materializeReadableFile(image_path.trimmed(), imports_root, QStringLiteral("covers"));
     auto extracted =
-        cover_extractor_.set_custom_cover(found.value()->source_path, image_path.toStdString());
+        cover_extractor_.set_custom_cover(found.value()->source_path, resolved.toStdString());
     if (!extracted) {
         setLastStatus(QString::fromStdString(extracted.error().message));
         return false;
@@ -973,7 +1022,7 @@ bool LibraryBridge::removeBookmark(qint64 bookmark_id) {
 }
 
 QString LibraryBridge::urlToLocalFile(const QUrl& url) const {
-    return url.isLocalFile() ? url.toLocalFile() : url.toString();
+    return normalizeDialogUrl(url);
 }
 
 QVariantList LibraryBridge::listChapterPages(qint64 item_id) const {
@@ -1094,9 +1143,13 @@ bool LibraryBridge::addChapterPages(qint64 item_id, const QList<QUrl>& image_url
         }
     }
 
+    const std::filesystem::path imports_root =
+        series_meta_path_.isEmpty()
+            ? (std::filesystem::temp_directory_path() / "wakaru_imports")
+            : (std::filesystem::path(series_meta_path_.toStdString()).parent_path() / "imports");
     int added = 0;
     for (const QUrl& u : image_urls) {
-        const QString p = urlToLocalFile(u);
+        const QString p = materializeReadableFile(urlToLocalFile(u), imports_root, QStringLiteral("pages"));
         QFile f(p);
         if (!f.open(QIODevice::ReadOnly)) continue;
         const QByteArray raw = f.readAll();

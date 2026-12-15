@@ -147,11 +147,11 @@ Popup {
                     // Cover + Rename row
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: Theme.spacingMd
+                        spacing: Theme.isCompact ? Theme.spacingSm : Theme.spacingMd
 
                         Rectangle {
-                            width: Theme.cardWidth * 0.56
-                            height: Theme.cardWidth * 0.78
+                            width: Theme.isCompact ? Theme.compactCardWidth * 0.52 : Theme.cardWidth * 0.56
+                            height: Theme.isCompact ? Theme.compactCardWidth * 0.72 : Theme.cardWidth * 0.78
                             radius: Theme.radiusSm
                             color: Theme.bgCanvas
                             border.width: Theme.borderWidth
@@ -177,7 +177,7 @@ Popup {
 
                         ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: Theme.spacingSm
+                            spacing: Theme.spacingXs
 
                             Text {
                                 text: L10n.t("edit.rename_label")
@@ -186,27 +186,30 @@ Popup {
                                 color: Theme.textMuted
                             }
 
-                            RowLayout {
+                            WakaruTextField {
+                                id: renameInput
+                                Layout.fillWidth: true
+                                canvasFill: true
+                                onAccepted: LibraryBridge.renameSeries(root.seriesKey, renameInput.text)
+                            }
+
+                            Flow {
                                 Layout.fillWidth: true
                                 spacing: Theme.spacingXs
 
-                                WakaruTextField {
-                                    id: renameInput
-                                    Layout.fillWidth: true
-                                    canvasFill: true
-                                    onAccepted: LibraryBridge.renameSeries(root.seriesKey, renameInput.text)
-                                }
                                 WakaruButton {
                                     text: L10n.t("common.save")
                                     primary: true
+                                    compact: Theme.isCompact
                                     onClicked: LibraryBridge.renameSeries(root.seriesKey, renameInput.text)
                                 }
-                            }
 
-                            WakaruButton {
-                                text: L10n.t("edit.change_cover")
-                                iconName: "image"
-                                onClicked: coverFileDialog.open()
+                                WakaruButton {
+                                    text: L10n.t("edit.change_cover")
+                                    iconName: "image"
+                                    compact: Theme.isCompact
+                                    onClicked: coverFileDialog.open()
+                                }
                             }
                         }
                     }
@@ -214,9 +217,11 @@ Popup {
                     Rectangle { Layout.fillWidth: true; height: Theme.borderWidth; color: Theme.border }
 
                     // Series Translation Context Summary (moved here from Settings!)
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
-                        spacing: Theme.spacingSm
+                        columns: Theme.isCompact ? 1 : 2
+                        columnSpacing: Theme.spacingSm
+                        rowSpacing: Theme.spacingXs
 
                         Text {
                             text: L10n.t("settings.series_context")
@@ -224,38 +229,42 @@ Popup {
                             font.pixelSize: Theme.fontSizeSubtitle
                             font.weight: Font.DemiBold
                             color: Theme.textPrimary
+                            Layout.fillWidth: true
                         }
 
-                        Item { Layout.fillWidth: true }
+                        RowLayout {
+                            Layout.alignment: Theme.isCompact ? Qt.AlignLeft : (Qt.AlignRight | Qt.AlignVCenter)
+                            spacing: Theme.spacingXs
 
-                        WakaruSpinner {
-                            running: TranslationBridge.busy
-                            size: Theme.iconSm
-                        }
+                            WakaruSpinner {
+                                running: TranslationBridge.busy
+                                size: Theme.iconSm
+                            }
 
-                        // Summary with AI for Series Context (NO lightning toggle — cannot send entire series!)
-                        WakaruButton {
-                            visible: TranslationBridge.hasApiConfigured
-                            text: L10n.t("ai.summary_btn")
-                            iconName: "sparkles"
-                            compact: true
-                            enabled: !TranslationBridge.busy
-                            onClicked: TranslationBridge.summarizeSeriesWithAi(
-                                           root.seriesKey,
-                                           renameInput.text.trim().length > 0 ? renameInput.text : (root.seriesInfo.title || root.seriesKey))
-                        }
+                            // Summary with AI for Series Context (NO lightning toggle — cannot send entire series!)
+                            WakaruButton {
+                                visible: TranslationBridge.hasApiConfigured
+                                text: L10n.t("ai.summary_btn")
+                                iconName: "sparkles"
+                                compact: true
+                                enabled: !TranslationBridge.busy
+                                onClicked: TranslationBridge.summarizeSeriesWithAi(
+                                               root.seriesKey,
+                                               renameInput.text.trim().length > 0 ? renameInput.text : (root.seriesInfo.title || root.seriesKey))
+                            }
 
-                        WakaruButton {
-                            text: L10n.t("settings.save_context")
-                            iconName: "check"
-                            compact: true
-                            primary: true
-                            onClicked: TranslationBridge.upsertSeriesContext(
-                                           root.seriesKey,
-                                           root.seriesInfo.title || root.seriesKey,
-                                           editCtxSynopsis.text,
-                                           editCtxChars.text,
-                                           editCtxTone.text)
+                            WakaruButton {
+                                text: L10n.t("settings.save_context")
+                                iconName: "check"
+                                compact: true
+                                primary: true
+                                onClicked: TranslationBridge.upsertSeriesContext(
+                                               root.seriesKey,
+                                               root.seriesInfo.title || root.seriesKey,
+                                               editCtxSynopsis.text,
+                                               editCtxChars.text,
+                                               editCtxTone.text)
+                            }
                         }
                     }
 
@@ -350,11 +359,14 @@ Popup {
                         }
                     }
 
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
-                        spacing: Theme.spacingSm
+                        columns: Theme.isCompact ? 1 : 2
+                        columnSpacing: Theme.spacingSm
+                        rowSpacing: Theme.spacingXs
 
                         SegmentedControl {
+                            Layout.fillWidth: Theme.isCompact
                             currentId: root.trackerProvider
                             options: [
                                 { id: "anilist", label: "AniList" },
@@ -363,20 +375,26 @@ Popup {
                             onSelected: function(id) { root.trackerProvider = id }
                         }
 
-                        WakaruTextField {
-                            id: editTrackerQuery
+                        RowLayout {
                             Layout.fillWidth: true
-                            canvasFill: true
-                            placeholderText: L10n.t("web.tracker_placeholder")
-                            text: root.seriesInfo.title || ""
-                            onAccepted: WebSourceBridge.searchTracker(root.trackerProvider, editTrackerQuery.text)
-                        }
+                            spacing: Theme.spacingSm
 
-                        WakaruButton {
-                            text: L10n.t("web.search")
-                            iconName: "search"
-                            enabled: !WebSourceBridge.busy
-                            onClicked: WebSourceBridge.searchTracker(root.trackerProvider, editTrackerQuery.text)
+                            WakaruTextField {
+                                id: editTrackerQuery
+                                Layout.fillWidth: true
+                                canvasFill: true
+                                placeholderText: L10n.t("web.tracker_placeholder")
+                                text: root.seriesInfo.title || ""
+                                onAccepted: WebSourceBridge.searchTracker(root.trackerProvider, editTrackerQuery.text)
+                            }
+
+                            WakaruButton {
+                                text: Theme.isCompact ? "" : L10n.t("web.search")
+                                iconName: "search"
+                                compact: Theme.isCompact
+                                enabled: !WebSourceBridge.busy
+                                onClicked: WebSourceBridge.searchTracker(root.trackerProvider, editTrackerQuery.text)
+                            }
                         }
                     }
 
@@ -485,6 +503,7 @@ Popup {
                             }
 
                             Text {
+                                visible: !Theme.isCompact
                                 text: modelData.formatExt
                                 font.family: Theme.monoFontFamily
                                 font.pixelSize: Theme.fontSizeMicro
@@ -619,11 +638,13 @@ Popup {
                     border.width: Theme.borderWidth
                     border.color: Theme.accentSecondary
 
-                    RowLayout {
+                    GridLayout {
                         id: delRow
                         anchors.fill: parent
                         anchors.margins: Theme.spacingMd
-                        spacing: Theme.spacingMd
+                        columns: Theme.isCompact ? 1 : 2
+                        columnSpacing: Theme.spacingMd
+                        rowSpacing: Theme.spacingSm
 
                         ColumnLayout {
                             Layout.fillWidth: true
@@ -635,6 +656,7 @@ Popup {
                                 font.pixelSize: Theme.fontSizeBody + 1
                                 font.weight: Font.DemiBold
                                 color: Theme.textPrimary
+                                Layout.fillWidth: true
                             }
 
                             Text {
@@ -648,6 +670,7 @@ Popup {
                         }
 
                         WakaruButton {
+                            Layout.alignment: Theme.isCompact ? Qt.AlignLeft : (Qt.AlignRight | Qt.AlignVCenter)
                             text: root.confirmDeleteArmed ? L10n.t("edit.delete_confirm") : L10n.t("edit.delete_btn")
                             iconName: "trash"
                             primary: root.confirmDeleteArmed

@@ -1,5 +1,6 @@
 #include "bridge/translation_bridge.hpp"
 
+#include "bridge/android_uri_helper.hpp"
 #include "bridge/manga_reader_bridge.hpp"
 
 #include "wakaru/core/natural_sort.hpp"
@@ -528,8 +529,22 @@ bool TranslationBridge::exportTranslatedPageImage(qint64 item_id,
     }
 
     const QImage baked = bake_overlays_onto_image(page_img, pageOverlays(item_id, page_index));
-    QDir().mkpath(QFileInfo(dest).absolutePath());
-    const bool saved = baked.save(dest);
+    const bool is_content_uri = dest.startsWith(QStringLiteral("content://"), Qt::CaseInsensitive);
+    bool saved = false;
+    if (is_content_uri) {
+        QFile out_file(dest);
+        if (out_file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            const char* fmt = dest.endsWith(QStringLiteral(".jpg"), Qt::CaseInsensitive) ||
+                                      dest.endsWith(QStringLiteral(".jpeg"), Qt::CaseInsensitive)
+                                  ? "JPEG"
+                                  : "PNG";
+            saved = baked.save(&out_file, fmt);
+            out_file.close();
+        }
+    } else {
+        QDir().mkpath(QFileInfo(dest).absolutePath());
+        saved = baked.save(dest);
+    }
     if (!saved) {
         setLastStatus(QStringLiteral("Failed to save translated page: ") + dest);
         return false;
@@ -547,7 +562,8 @@ void TranslationBridge::exportTranslatedChapterCbz(qint64 item_id, const QUrl& d
         emit chapterExportFinished(false, msg);
         return;
     }
-    if (!dest.endsWith(QStringLiteral(".cbz"), Qt::CaseInsensitive)) {
+    const bool is_content_uri = dest.startsWith(QStringLiteral("content://"), Qt::CaseInsensitive);
+    if (!is_content_uri && !dest.endsWith(QStringLiteral(".cbz"), Qt::CaseInsensitive)) {
         dest += QStringLiteral(".cbz");
     }
 
@@ -583,7 +599,7 @@ void TranslationBridge::exportTranslatedChapterCbz(qint64 item_id, const QUrl& d
     auto* arch_factory = archive_factory_;
 
     QThreadPool::globalInstance()->start(
-        [self, arch_factory, src_path, dest, overlays_snapshot = std::move(overlays_snapshot)]() {
+        [self, arch_factory, src_path, dest, is_content_uri, overlays_snapshot = std::move(overlays_snapshot)]() {
             bool ok = false;
             QString status_msg;
 
@@ -595,10 +611,17 @@ void TranslationBridge::exportTranslatedChapterCbz(qint64 item_id, const QUrl& d
                 if (!entries_res || entries_res.value().empty()) {
                     status_msg = QStringLiteral("No image pages found in chapter");
                 } else {
-                    QDir().mkpath(QFileInfo(dest).absolutePath());
+                    const std::filesystem::path write_path =
+                        is_content_uri
+                            ? (std::filesystem::path(QDir::tempPath().toStdString()) /
+                               "wakaru_chapter_export.cbz")
+                            : std::filesystem::path(dest.toStdString());
+                    if (!is_content_uri) {
+                        QDir().mkpath(QFileInfo(dest).absolutePath());
+                    }
                     struct archive* out = archive_write_new();
                     if (out && archive_write_set_format_zip(out) == ARCHIVE_OK &&
-                        archive_write_open_filename(out, dest.toUtf8().constData()) == ARCHIVE_OK) {
+                        archive_write_open_filename(out, write_path.string().c_str()) == ARCHIVE_OK) {
                         const auto& entries = entries_res.value();
                         int baked_count = 0;
                         bool write_ok = true;
@@ -655,6 +678,11 @@ void TranslationBridge::exportTranslatedChapterCbz(qint64 item_id, const QUrl& d
 
                         archive_write_close(out);
                         archive_write_free(out);
+                        if (write_ok && is_content_uri) {
+                            write_ok = copyLocalFileToTarget(write_path, dest);
+                            std::error_code rm_ec;
+                            std::filesystem::remove(write_path, rm_ec);
+                        }
                         ok = write_ok;
                         status_msg =
                             ok ? QStringLiteral("Exported chapter CBZ (%1 pages, %2 translated): %3")

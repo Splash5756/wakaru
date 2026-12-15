@@ -579,7 +579,7 @@ FocusScope {
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.margins: Theme.spacingMd
+                anchors.margins: Theme.isCompact ? Theme.spacingSm : Theme.spacingMd
                 implicitHeight: Theme.readerBarHeight
 
                 RowLayout {
@@ -628,7 +628,7 @@ FocusScope {
                     // One-click Translate Selection button (whenever user selects text!)
                     WakaruButton {
                         visible: docTextArea.selectedText.trim().length > 0
-                        text: L10n.t("reader.translate_selection")
+                        text: Theme.isCompact ? "" : L10n.t("reader.translate_selection")
                         iconName: "translate"
                         primary: true
                         compact: true
@@ -677,7 +677,7 @@ FocusScope {
                 anchors.bottom: parent.bottom
                 anchors.left: parent.left
                 anchors.right: parent.right
-                anchors.margins: Theme.spacingMd
+                anchors.margins: Theme.isCompact ? Theme.spacingSm : Theme.spacingMd
                 implicitHeight: Theme.readerBarHeight
 
                 RowLayout {
@@ -764,9 +764,11 @@ FocusScope {
 
                     // Translate Selected Text or Current Page Excerpt -> Side Card!
                     WakaruButton {
-                        text: docTextArea.selectedText.trim().length > 0
-                              ? L10n.t("reader.translate_selection")
-                              : L10n.t("reader.translate_page")
+                        text: Theme.isCompact
+                              ? ""
+                              : (docTextArea.selectedText.trim().length > 0
+                                 ? L10n.t("reader.translate_selection")
+                                 : L10n.t("reader.translate_page"))
                         iconName: "translate"
                         primary: docTextArea.selectedText.trim().length > 0 || TranslationBridge.cardVisible
                         compact: true

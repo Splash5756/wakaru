@@ -118,6 +118,10 @@ public:
                                         const QString& series_key,
                                         const QString& chapter_title = {},
                                         const QString& media_type = {});
+    Q_INVOKABLE int importFilesToSeries(const QList<QUrl>& file_urls,
+                                        const QString& series_key,
+                                        const QString& chapter_title = {},
+                                        const QString& media_type = {});
     Q_INVOKABLE bool assignItemToSeries(qint64 item_id,
                                         const QString& series_key,
                                         const QString& custom_title = {});

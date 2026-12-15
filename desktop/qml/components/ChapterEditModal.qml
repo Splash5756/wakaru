@@ -108,9 +108,11 @@ Popup {
         }
 
         // 1. Rename Chapter
-        RowLayout {
+        GridLayout {
             Layout.fillWidth: true
-            spacing: Theme.spacingSm
+            columns: Theme.isCompact ? 1 : 2
+            columnSpacing: Theme.spacingSm
+            rowSpacing: Theme.spacingXs
 
             Text {
                 text: L10n.t("chapter_edit.name_label")
@@ -120,23 +122,29 @@ Popup {
                 color: Theme.textPrimary
             }
 
-            WakaruTextField {
-                id: chapterNameInput
+            RowLayout {
                 Layout.fillWidth: true
-                canvasFill: true
-                onAccepted: {
-                    if (LibraryBridge.renameLibraryItem(root.itemId, chapterNameInput.text)) {
-                        root.chapterTitle = chapterNameInput.text.trim()
+                spacing: Theme.spacingSm
+
+                WakaruTextField {
+                    id: chapterNameInput
+                    Layout.fillWidth: true
+                    canvasFill: true
+                    onAccepted: {
+                        if (LibraryBridge.renameLibraryItem(root.itemId, chapterNameInput.text)) {
+                            root.chapterTitle = chapterNameInput.text.trim()
+                        }
                     }
                 }
-            }
 
-            WakaruButton {
-                text: L10n.t("common.save")
-                primary: true
-                onClicked: {
-                    if (LibraryBridge.renameLibraryItem(root.itemId, chapterNameInput.text)) {
-                        root.chapterTitle = chapterNameInput.text.trim()
+                WakaruButton {
+                    text: L10n.t("common.save")
+                    primary: true
+                    compact: Theme.isCompact
+                    onClicked: {
+                        if (LibraryBridge.renameLibraryItem(root.itemId, chapterNameInput.text)) {
+                            root.chapterTitle = chapterNameInput.text.trim()
+                        }
                     }
                 }
             }
@@ -149,9 +157,11 @@ Popup {
             Layout.fillWidth: true
             spacing: Theme.spacingXs
 
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacingSm
+                columns: Theme.isCompact ? 1 : 2
+                columnSpacing: Theme.spacingSm
+                rowSpacing: Theme.spacingXs
 
                 Text {
                     text: L10n.t("chapter_edit.context_title")
@@ -159,66 +169,70 @@ Popup {
                     font.pixelSize: Theme.fontSizeSubtitle
                     font.weight: Font.DemiBold
                     color: Theme.textPrimary
+                    Layout.fillWidth: true
                 }
 
-                Item { Layout.fillWidth: true }
+                RowLayout {
+                    Layout.alignment: Theme.isCompact ? Qt.AlignLeft : (Qt.AlignRight | Qt.AlignVCenter)
+                    spacing: Theme.spacingXs
 
-                WakaruSpinner {
-                    running: TranslationBridge.busy
-                    size: Theme.iconSm
-                }
-
-                // Summary with AI (shown when API key is connected!)
-                WakaruButton {
-                    visible: TranslationBridge.hasApiConfigured
-                    text: L10n.t("ai.summary_btn")
-                    iconName: "sparkles"
-                    compact: true
-                    enabled: !TranslationBridge.busy
-                    onClicked: TranslationBridge.summarizeChapterWithAi(
-                                   root.seriesTitle,
-                                   chapterNameInput.text,
-                                   root.itemId,
-                                   root.sendFullChapterToAi)
-                }
-
-                // Lightning toggle next to Summary with AI: send chapter pages/archive directly!
-                Rectangle {
-                    visible: TranslationBridge.hasApiConfigured
-                    width: Theme.controlHeight
-                    height: Theme.controlHeight
-                    radius: Theme.radiusSm
-                    color: root.sendFullChapterToAi ? Theme.accentSecondary : Theme.bgCanvas
-                    border.width: Theme.borderWidth
-                    border.color: root.sendFullChapterToAi ? Theme.accentSecondary : Theme.borderStrong
-
-                    Behavior on color { ColorAnimation { duration: 130 } }
-
-                    WakaruIcon {
-                        anchors.centerIn: parent
-                        name: "zap"
+                    WakaruSpinner {
+                        running: TranslationBridge.busy
                         size: Theme.iconSm
-                        tint: root.sendFullChapterToAi ? Theme.textOnAccent : Theme.textSecondary
                     }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.sendFullChapterToAi = !root.sendFullChapterToAi
+                    // Summary with AI (shown when API key is connected!)
+                    WakaruButton {
+                        visible: TranslationBridge.hasApiConfigured
+                        text: L10n.t("ai.summary_btn")
+                        iconName: "sparkles"
+                        compact: true
+                        enabled: !TranslationBridge.busy
+                        onClicked: TranslationBridge.summarizeChapterWithAi(
+                                       root.seriesTitle,
+                                       chapterNameInput.text,
+                                       root.itemId,
+                                       root.sendFullChapterToAi)
                     }
-                }
 
-                WakaruButton {
-                    text: L10n.t("common.save")
-                    iconName: "check"
-                    compact: true
-                    primary: true
-                    onClicked: TranslationBridge.upsertSeriesContext(
-                                   "chapter_" + root.itemId,
-                                   chapterNameInput.text,
-                                   chapterCtxInput.text,
-                                   "",
-                                   "")
+                    // Lightning toggle next to Summary with AI: send chapter pages/archive directly!
+                    Rectangle {
+                        visible: TranslationBridge.hasApiConfigured
+                        width: Theme.controlHeight
+                        height: Theme.controlHeight
+                        radius: Theme.radiusSm
+                        color: root.sendFullChapterToAi ? Theme.accentSecondary : Theme.bgCanvas
+                        border.width: Theme.borderWidth
+                        border.color: root.sendFullChapterToAi ? Theme.accentSecondary : Theme.borderStrong
+
+                        Behavior on color { ColorAnimation { duration: 130 } }
+
+                        WakaruIcon {
+                            anchors.centerIn: parent
+                            name: "zap"
+                            size: Theme.iconSm
+                            tint: root.sendFullChapterToAi ? Theme.textOnAccent : Theme.textSecondary
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.sendFullChapterToAi = !root.sendFullChapterToAi
+                        }
+                    }
+
+                    WakaruButton {
+                        text: L10n.t("common.save")
+                        iconName: "check"
+                        compact: true
+                        primary: true
+                        onClicked: TranslationBridge.upsertSeriesContext(
+                                       "chapter_" + root.itemId,
+                                       chapterNameInput.text,
+                                       chapterCtxInput.text,
+                                       "",
+                                       "")
+                    }
                 }
             }
 

@@ -28,9 +28,11 @@ ColumnLayout {
             anchors.margins: Theme.cardPadding
             spacing: Theme.spacingSm
 
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacingMd
+                columns: Theme.isCompact ? 1 : 2
+                columnSpacing: Theme.spacingMd
+                rowSpacing: Theme.spacingSm
 
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -50,14 +52,14 @@ ColumnLayout {
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeCaption
                         color: Theme.textMuted
+                        wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }
                 }
 
-                Item { Layout.fillWidth: true }
-
                 SegmentedControl {
-                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                    Layout.fillWidth: Theme.isCompact
+                    Layout.alignment: Theme.isCompact ? Qt.AlignLeft : (Qt.AlignRight | Qt.AlignVCenter)
                     currentId: I18nEngine.language
                     options: [
                         { id: "tr", label: L10n.t("settings.language_tr") },
@@ -78,9 +80,11 @@ ColumnLayout {
 
                 Rectangle { Layout.fillWidth: true; height: Theme.borderWidth; color: Theme.border }
 
-                RowLayout {
+                GridLayout {
                     Layout.fillWidth: true
-                    spacing: Theme.spacingSm
+                    columns: Theme.isCompact ? 1 : 2
+                    columnSpacing: Theme.spacingSm
+                    rowSpacing: Theme.spacingXs
 
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -102,17 +106,17 @@ ColumnLayout {
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeCaption
                             color: Theme.textMuted
+                            wrapMode: Text.WordWrap
                             Layout.fillWidth: true
                         }
                     }
 
-                    Item { Layout.fillWidth: true }
-
                     WakaruButton {
-                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                        Layout.alignment: Theme.isCompact ? Qt.AlignLeft : (Qt.AlignRight | Qt.AlignVCenter)
                         text: L10n.t("settings.language_import_btn")
                         iconName: "upload"
                         primary: true
+                        compact: Theme.isCompact
                         onClicked: customLangDialog.open()
                     }
                 }
@@ -151,9 +155,11 @@ ColumnLayout {
 
             Rectangle { Layout.fillWidth: true; height: Theme.borderWidth; color: Theme.border }
 
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacingMd
+                columns: Theme.isCompact ? 1 : 2
+                columnSpacing: Theme.spacingMd
+                rowSpacing: Theme.spacingXs
 
                 Text {
                     text: "MyAnimeList Client ID"
@@ -161,7 +167,8 @@ ColumnLayout {
                     font.pixelSize: Theme.fontSizeBody
                     font.weight: Font.Medium
                     color: Theme.textPrimary
-                    Layout.preferredWidth: Theme.sidebarWidth * 0.85
+                    Layout.fillWidth: Theme.isCompact
+                    Layout.preferredWidth: Theme.isCompact ? -1 : Theme.sidebarWidth * 0.85
                 }
 
                 WakaruTextField {
@@ -173,9 +180,11 @@ ColumnLayout {
                 }
             }
 
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacingMd
+                columns: Theme.isCompact ? 1 : 2
+                columnSpacing: Theme.spacingMd
+                rowSpacing: Theme.spacingXs
 
                 Text {
                     text: "MyAnimeList Token"
@@ -183,7 +192,8 @@ ColumnLayout {
                     font.pixelSize: Theme.fontSizeBody
                     font.weight: Font.Medium
                     color: Theme.textPrimary
-                    Layout.preferredWidth: Theme.sidebarWidth * 0.85
+                    Layout.fillWidth: Theme.isCompact
+                    Layout.preferredWidth: Theme.isCompact ? -1 : Theme.sidebarWidth * 0.85
                 }
 
                 WakaruTextField {
@@ -196,9 +206,11 @@ ColumnLayout {
                 }
             }
 
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacingMd
+                columns: Theme.isCompact ? 1 : 2
+                columnSpacing: Theme.spacingMd
+                rowSpacing: Theme.spacingXs
 
                 Text {
                     text: "AniList Token"
@@ -206,7 +218,8 @@ ColumnLayout {
                     font.pixelSize: Theme.fontSizeBody
                     font.weight: Font.Medium
                     color: Theme.textPrimary
-                    Layout.preferredWidth: Theme.sidebarWidth * 0.85
+                    Layout.fillWidth: Theme.isCompact
+                    Layout.preferredWidth: Theme.isCompact ? -1 : Theme.sidebarWidth * 0.85
                 }
 
                 WakaruTextField {

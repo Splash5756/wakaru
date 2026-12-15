@@ -66,9 +66,9 @@ QtObject {
     readonly property int spacingXs: Math.round(6 * densityFactor)
     readonly property int spacingSm: Math.round(10 * densityFactor)
     readonly property int spacingMd: Math.round(16 * densityFactor)
-    readonly property int spacingLg: Math.round(24 * densityFactor)
+    readonly property int spacingLg: isCompact ? Math.round(14 * densityFactor) : Math.round(24 * densityFactor)
 
-    readonly property int cardPadding: Math.round(18 * densityFactor)
+    readonly property int cardPadding: isCompact ? Math.round(12 * densityFactor) : Math.round(18 * densityFactor)
     readonly property int cardWidth: Math.round(178 * densityFactor)
     readonly property int cardHeight: Math.round(304 * densityFactor)
     readonly property int coverHeight: Math.round(220 * densityFactor)

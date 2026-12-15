@@ -81,9 +81,11 @@ ColumnLayout {
             Rectangle { Layout.fillWidth: true; height: Theme.borderWidth; color: Theme.border }
 
             // Model Family selector: Local | ChatGPT | Gemini | Other
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: Theme.spacingSm
+                columns: Theme.isCompact ? 1 : 2
+                columnSpacing: Theme.spacingSm
+                rowSpacing: Theme.spacingXs
 
                 Text {
                     text: L10n.t("settings.model_family")
@@ -91,12 +93,12 @@ ColumnLayout {
                     font.pixelSize: Theme.fontSizeBody
                     font.weight: Font.Medium
                     color: Theme.textPrimary
+                    Layout.fillWidth: true
                 }
 
-                Item { Layout.fillWidth: true }
-
                 SegmentedControl {
-                    Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                    Layout.fillWidth: Theme.isCompact
+                    Layout.alignment: Theme.isCompact ? Qt.AlignLeft : (Qt.AlignRight | Qt.AlignVCenter)
                     currentId: TranslationBridge.provider
                     options: [
                         { id: "local", label: L10n.t("settings.family_local") },
@@ -118,9 +120,11 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.spacingSm
 
-                RowLayout {
+                GridLayout {
                     Layout.fillWidth: true
-                    spacing: Theme.spacingSm
+                    columns: Theme.isCompact ? 1 : 2
+                    columnSpacing: Theme.spacingSm
+                    rowSpacing: Theme.spacingXs
 
                     Text {
                         text: L10n.t("settings.local_mode")
@@ -128,12 +132,12 @@ ColumnLayout {
                         font.pixelSize: Theme.fontSizeBody
                         font.weight: Font.Medium
                         color: Theme.textPrimary
+                        Layout.fillWidth: true
                     }
 
-                    Item { Layout.fillWidth: true }
-
                     SegmentedControl {
-                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                        Layout.fillWidth: Theme.isCompact
+                        Layout.alignment: Theme.isCompact ? Qt.AlignLeft : (Qt.AlignRight | Qt.AlignVCenter)
                         currentId: TranslationBridge.localMode
                         options: [
                             { id: "all_in_one", label: L10n.t("settings.local_all_in_one") },
@@ -301,9 +305,11 @@ ColumnLayout {
                 spacing: Theme.spacingSm
 
                 // API Key (+ optional Base URL only for "Other")
-                RowLayout {
+                GridLayout {
                     Layout.fillWidth: true
-                    spacing: Theme.spacingSm
+                    columns: Theme.isCompact ? 1 : (TranslationBridge.provider === "other" ? 2 : 1)
+                    columnSpacing: Theme.spacingSm
+                    rowSpacing: Theme.spacingSm
 
                     WakaruTextField {
                         Layout.fillWidth: true
@@ -325,9 +331,11 @@ ColumnLayout {
                 }
 
                 // Model List header + Reload button on the right (auto-refreshes cache!)
-                RowLayout {
+                GridLayout {
                     Layout.fillWidth: true
-                    spacing: Theme.spacingSm
+                    columns: Theme.isCompact ? 1 : 2
+                    columnSpacing: Theme.spacingSm
+                    rowSpacing: Theme.spacingXs
 
                     Text {
                         text: L10n.t("settings.selected_model") + ": "
@@ -340,21 +348,27 @@ ColumnLayout {
                         Layout.fillWidth: true
                     }
 
-                    WakaruTextField {
-                        Layout.preferredWidth: Theme.sidebarWidth * 0.9
-                        canvasFill: true
-                        pill: true
-                        placeholderText: L10n.t("settings.search_models")
-                        text: TranslationBridge.modelSearchFilter
-                        onTextChanged: TranslationBridge.modelSearchFilter = text
-                    }
+                    RowLayout {
+                        Layout.fillWidth: Theme.isCompact
+                        spacing: Theme.spacingSm
 
-                    WakaruButton {
-                        iconName: "refresh"
-                        compact: true
-                        primary: true
-                        enabled: !TranslationBridge.busy
-                        onClicked: TranslationBridge.fetchModels()
+                        WakaruTextField {
+                            Layout.fillWidth: Theme.isCompact
+                            Layout.preferredWidth: Theme.isCompact ? -1 : Theme.sidebarWidth * 0.9
+                            canvasFill: true
+                            pill: true
+                            placeholderText: L10n.t("settings.search_models")
+                            text: TranslationBridge.modelSearchFilter
+                            onTextChanged: TranslationBridge.modelSearchFilter = text
+                        }
+
+                        WakaruButton {
+                            iconName: "refresh"
+                            compact: true
+                            primary: true
+                            enabled: !TranslationBridge.busy
+                            onClicked: TranslationBridge.fetchModels()
+                        }
                     }
                 }
 

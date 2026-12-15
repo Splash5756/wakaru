@@ -7,18 +7,104 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <mutex>
+#include <sstream>
 #include <thread>
+#include <vector>
 
 namespace wakaru::net {
 
 namespace {
 
 std::once_flag g_curl_init_flag;
+std::once_flag g_ca_bundle_flag;
+std::string g_ca_bundle_pem;
+std::string g_ca_path_dir;
+bool g_curl_supports_http2 = false;
+bool g_curl_supports_libz = false;
+
+void append_pem_blocks_from_text(std::string_view text, std::string& out) {
+    constexpr std::string_view kBegin = "-----BEGIN CERTIFICATE-----";
+    constexpr std::string_view kEnd = "-----END CERTIFICATE-----";
+    std::size_t pos = 0;
+    while (pos < text.size()) {
+        const std::size_t start = text.find(kBegin, pos);
+        if (start == std::string_view::npos) break;
+        const std::size_t end = text.find(kEnd, start + kBegin.size());
+        if (end == std::string_view::npos) break;
+        const std::size_t block_end = end + kEnd.size();
+        out.append(text.data() + start, block_end - start);
+        out.push_back('\n');
+        pos = block_end;
+    }
+}
+
+[[maybe_unused]] void collect_pem_certs_from_directory(const std::filesystem::path& dir,
+                                                       std::string& out) {
+    std::error_code ec;
+    if (!std::filesystem::exists(dir, ec) || !std::filesystem::is_directory(dir, ec)) {
+        return;
+    }
+    for (const auto& entry : std::filesystem::directory_iterator(dir, ec)) {
+        if (ec) break;
+        std::error_code f_ec;
+        if (!entry.is_regular_file(f_ec)) continue;
+        std::ifstream in(entry.path(), std::ios::binary);
+        if (!in) continue;
+        std::ostringstream ss;
+        ss << in.rdbuf();
+        append_pem_blocks_from_text(ss.str(), out);
+    }
+}
 
 void ensure_curl_initialized() {
-    std::call_once(g_curl_init_flag, []() { curl_global_init(CURL_GLOBAL_DEFAULT); });
+    std::call_once(g_curl_init_flag, []() {
+        curl_global_init(CURL_GLOBAL_DEFAULT);
+        if (const curl_version_info_data* info = curl_version_info(CURLVERSION_NOW)) {
+            g_curl_supports_http2 = (info->features & CURL_VERSION_HTTP2) != 0;
+            g_curl_supports_libz = (info->features & CURL_VERSION_LIBZ) != 0;
+        }
+    });
+}
+
+void ensure_ca_bundle_loaded() {
+    std::call_once(g_ca_bundle_flag, []() {
+#ifdef __ANDROID__
+        // Android 14+ (Conscrypt APEX) and Android <= 13 system CA stores + optional user-added CAs.
+        // Static vcpkg curl/OpenSSL on Android defaults to non-existent Linux /etc/ssl paths, so we
+        // extract all PEM blocks once into memory and feed them via CURLOPT_CAINFO_BLOB!
+        const std::vector<std::filesystem::path> ca_dirs = {
+            "/apex/com.android.conscrypt/cacerts",
+            "/system/etc/security/cacerts",
+            "/data/misc/user/0/cacerts-added",
+        };
+        for (const auto& dir : ca_dirs) {
+            std::error_code ec;
+            if (g_ca_path_dir.empty() && std::filesystem::is_directory(dir, ec)) {
+                g_ca_path_dir = dir.string();
+            }
+            collect_pem_certs_from_directory(dir, g_ca_bundle_pem);
+        }
+#endif
+        if (g_ca_bundle_pem.empty()) {
+            const char* env_bundle = std::getenv("WAKARU_CA_BUNDLE");
+            if (env_bundle == nullptr || env_bundle[0] == '\0') {
+                env_bundle = std::getenv("SSL_CERT_FILE");
+            }
+            if (env_bundle != nullptr && env_bundle[0] != '\0') {
+                std::ifstream in(env_bundle, std::ios::binary);
+                if (in) {
+                    std::ostringstream ss;
+                    ss << in.rdbuf();
+                    append_pem_blocks_from_text(ss.str(), g_ca_bundle_pem);
+                }
+            }
+        }
+    });
 }
 
 struct CurlEasyDeleter {
@@ -156,6 +242,7 @@ Result<HttpResponse> CurlHttpClient::send(const HttpRequest& request) const {
     }
 
     ensure_curl_initialized();
+    ensure_ca_bundle_loaded();
     const int attempts = std::max(1, request.max_retries + 1);
     std::string last_error;
 
@@ -169,15 +256,36 @@ Result<HttpResponse> CurlHttpClient::send(const HttpRequest& request) const {
         HttpResponse response;
         char err_buf[CURL_ERROR_SIZE]{};
 
-        // Use HTTP/1.1 when explicitly preferred or on any retry fallback to prevent
-        // HTTP/2 GOAWAY/RST_STREAM disconnects (e.g. Jikan/MAL/Cloudflare edge nodes).
-        const bool force_http1 = request.prefer_http1 || (attempt > 0);
+        // Use HTTP/1.1 when explicitly preferred, when libcurl lacks HTTP/2 (e.g. Android static build),
+        // or on any retry fallback to prevent HTTP/2 GOAWAY/RST_STREAM disconnects.
+        const bool force_http1 = !g_curl_supports_http2 || request.prefer_http1 || (attempt > 0);
         curl_easy_setopt(curl.get(), CURLOPT_HTTP_VERSION,
                          force_http1 ? CURL_HTTP_VERSION_1_1 : CURL_HTTP_VERSION_2TLS);
         if (attempt > 0) {
             curl_easy_setopt(curl.get(), CURLOPT_FRESH_CONNECT, 1L);
             curl_easy_setopt(curl.get(), CURLOPT_FORBID_REUSE, 1L);
         }
+
+        // Configure TLS trust roots cleanly across Android (Conscrypt/system cacerts), Windows, and Linux.
+        curl_easy_setopt(curl.get(), CURLOPT_SSL_VERIFYPEER, 1L);
+        curl_easy_setopt(curl.get(), CURLOPT_SSL_VERIFYHOST, 2L);
+        if (!g_ca_bundle_pem.empty()) {
+            curl_easy_setopt(curl.get(), CURLOPT_CAINFO, nullptr);
+            curl_easy_setopt(curl.get(), CURLOPT_CAPATH, nullptr);
+#ifdef CURLOPT_CAINFO_BLOB
+            curl_blob ca_blob{};
+            ca_blob.data = const_cast<char*>(g_ca_bundle_pem.data());
+            ca_blob.len = g_ca_bundle_pem.size();
+            ca_blob.flags = CURL_BLOB_NOCOPY;
+            curl_easy_setopt(curl.get(), CURLOPT_CAINFO_BLOB, &ca_blob);
+#endif
+        } else if (!g_ca_path_dir.empty()) {
+            curl_easy_setopt(curl.get(), CURLOPT_CAINFO, nullptr);
+            curl_easy_setopt(curl.get(), CURLOPT_CAPATH, g_ca_path_dir.c_str());
+        }
+#if defined(_WIN32) && defined(CURLSSLOPT_NATIVE_CA)
+        curl_easy_setopt(curl.get(), CURLOPT_SSL_OPTIONS, static_cast<long>(CURLSSLOPT_NATIVE_CA));
+#endif
 
         curl_easy_setopt(curl.get(), CURLOPT_URL, request.url.c_str());
         curl_easy_setopt(curl.get(), CURLOPT_ERRORBUFFER, err_buf);
@@ -187,7 +295,9 @@ Result<HttpResponse> CurlHttpClient::send(const HttpRequest& request) const {
         curl_easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT_MS, request.connect_timeout_ms);
         curl_easy_setopt(curl.get(), CURLOPT_FOLLOWLOCATION, request.follow_redirects ? 1L : 0L);
         curl_easy_setopt(curl.get(), CURLOPT_MAXREDIRS, static_cast<long>(request.max_redirects));
-        curl_easy_setopt(curl.get(), CURLOPT_ACCEPT_ENCODING, "");
+        if (g_curl_supports_libz) {
+            curl_easy_setopt(curl.get(), CURLOPT_ACCEPT_ENCODING, "");
+        }
 
         if (!request.user_agent.empty()) {
             curl_easy_setopt(curl.get(), CURLOPT_USERAGENT, request.user_agent.c_str());

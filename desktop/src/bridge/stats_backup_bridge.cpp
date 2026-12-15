@@ -1,6 +1,11 @@
 #include "bridge/stats_backup_bridge.hpp"
 
+#include "bridge/android_uri_helper.hpp"
+
+#include <QDir>
 #include <QVariantMap>
+
+#include <filesystem>
 
 namespace wakaru::desktop {
 
@@ -55,10 +60,25 @@ bool StatsBackupBridge::exportBackup(const QString& destination_path) {
         setLastStatus(QStringLiteral("Backup path is empty"));
         return false;
     }
-    auto res = backup_service_.export_database(cleaned.toStdString());
+    const bool is_content_uri = cleaned.startsWith(QStringLiteral("content://"), Qt::CaseInsensitive);
+    const std::filesystem::path target_local =
+        is_content_uri
+            ? (std::filesystem::path(QDir::tempPath().toStdString()) / "wakaru_backup_export.db")
+            : std::filesystem::path(cleaned.toStdString());
+
+    auto res = backup_service_.export_database(target_local);
     if (!res) {
         setLastStatus(QString::fromStdString(res.error().message));
         return false;
+    }
+    if (is_content_uri) {
+        const bool copied = copyLocalFileToTarget(target_local, cleaned);
+        std::error_code ec;
+        std::filesystem::remove(target_local, ec);
+        if (!copied) {
+            setLastStatus(QStringLiteral("Failed to write backup to selected destination"));
+            return false;
+        }
     }
     setLastStatus(QStringLiteral("Backup exported (%1 bytes, v%2)")
                       .arg(res.value().file_size_bytes)
@@ -67,7 +87,10 @@ bool StatsBackupBridge::exportBackup(const QString& destination_path) {
 }
 
 bool StatsBackupBridge::verifyBackup(const QString& backup_path) {
-    auto res = backup_service_.verify_backup(backup_path.trimmed().toStdString());
+    const std::filesystem::path tmp_dir =
+        std::filesystem::path(QDir::tempPath().toStdString()) / "wakaru_backup_import";
+    const QString resolved = materializeReadableFile(backup_path.trimmed(), tmp_dir);
+    auto res = backup_service_.verify_backup(resolved.toStdString());
     if (!res) {
         setLastStatus(QString::fromStdString(res.error().message));
         return false;
@@ -82,7 +105,10 @@ bool StatsBackupBridge::importBackup(const QString& backup_path) {
         setLastStatus(QStringLiteral("Backup path is empty"));
         return false;
     }
-    auto res = backup_service_.import_database(cleaned.toStdString());
+    const std::filesystem::path tmp_dir =
+        std::filesystem::path(QDir::tempPath().toStdString()) / "wakaru_backup_import";
+    const QString resolved = materializeReadableFile(cleaned, tmp_dir);
+    auto res = backup_service_.import_database(resolved.toStdString());
     if (!res) {
         setLastStatus(QString::fromStdString(res.error().message));
         return false;

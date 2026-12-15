@@ -45,19 +45,19 @@ Item {
 
                 WakaruIcon {
                     name: "wakaru_logo"
-                    size: Theme.logoHeroSize + Theme.spacingXs
+                    size: Theme.isCompact ? Theme.controlHeight : (Theme.logoHeroSize + Theme.spacingXs)
                     preserveColors: true
                 }
 
                 Text {
                     text: L10n.t("app.name")
                     font.family: Theme.displayFontFamily
-                    font.pixelSize: Theme.fontSizeHeading + 4
+                    font.pixelSize: Theme.isCompact ? Theme.fontSizeTitle : (Theme.fontSizeHeading + 4)
                     font.weight: Font.DemiBold
                     color: Theme.textPrimary
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
                 }
-
-                Item { Layout.fillWidth: true }
 
                 WakaruSpinner {
                     running: WebSourceBridge.busy
@@ -65,8 +65,10 @@ Item {
                 }
 
                 WakaruButton {
-                    text: L10n.t("home.refresh_feed")
+                    text: Theme.isCompact ? "" : L10n.t("home.refresh_feed")
                     iconName: "refresh"
+                    compact: Theme.isCompact
+                    pill: Theme.isCompact
                     enabled: !WebSourceBridge.busy
                     onClicked: {
                         WebSourceBridge.refreshHomeFeed()
@@ -153,13 +155,13 @@ Item {
                             font.pixelSize: Theme.fontSizeSubtitle
                             font.weight: Font.DemiBold
                             color: Theme.textPrimary
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
                         }
-
-                        Item { Layout.fillWidth: true }
 
                         WakaruButton {
                             visible: root.trackedSeries.length > 0
-                            text: L10n.t("web.check_updates")
+                            text: Theme.isCompact ? "" : L10n.t("web.check_updates")
                             iconName: "refresh"
                             compact: true
                             enabled: !WebSourceBridge.busy
@@ -272,12 +274,12 @@ Item {
                             font.pixelSize: Theme.fontSizeSubtitle
                             font.weight: Font.DemiBold
                             color: Theme.textPrimary
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
                         }
 
-                        Item { Layout.fillWidth: true }
-
                         WakaruButton {
-                            text: L10n.t("home.load_feed")
+                            text: Theme.isCompact ? "" : L10n.t("home.load_feed")
                             iconName: "web"
                             compact: true
                             enabled: !WebSourceBridge.busy
