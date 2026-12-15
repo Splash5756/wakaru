@@ -12,7 +12,7 @@ vcpkg_installed/
 *.db-wal
 *.vault
 wakaru_data/
-[TEST]*
+\[TEST\]WatchFolder/
 
 # IDE & editor files
 .vscode/

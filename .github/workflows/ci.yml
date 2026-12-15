@@ -133,7 +133,7 @@ jobs:
       - name: Install build helpers
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build cmake pkg-config zip unzip curl tar
+          sudo apt-get install -y ninja-build cmake pkg-config zip unzip curl tar libgl1-mesa-dev libxkbcommon-dev
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
@@ -150,7 +150,7 @@ jobs:
           target: 'desktop'
           arch: 'linux_gcc_64'
           modules: 'qtmultimedia'
-          install-deps: 'nosudo'
+          install-deps: 'false'
 
       - name: Install Qt 6.8.2 for Android (arm64-v8a)
         uses: jurplel/install-qt-action@v4
@@ -161,7 +161,7 @@ jobs:
           target: 'android'
           arch: 'android_arm64_v8a'
           modules: 'qtmultimedia'
-          install-deps: 'nosudo'
+          install-deps: 'false'
 
       - name: Install Android SDK 34 & Build Tools
         run: |
