@@ -1,0 +1,26 @@
+# Build directories
+build/
+build-*/
+dist/
+out/
+vcpkg_installed/
+.cache/
+
+# Local runtime data & secrets (never commit!)
+*.db
+*.db-shm
+*.db-wal
+*.vault
+wakaru_data/
+[TEST]*
+
+# IDE & editor files
+.vscode/
+.idea/
+*.user
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+compile_commands.json

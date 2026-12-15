@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96" fill="none">
+  <defs>
+    <linearGradient id="wakaruBulbGrad" x1="22" y1="20" x2="64" y2="70" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FCE89E"/>
+      <stop offset="55%" stop-color="#F6D08A"/>
+      <stop offset="100%" stop-color="#EBB483"/>
+    </linearGradient>
+    <linearGradient id="wakaruBaseGrad" x1="26" y1="62" x2="48" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#98C8BA"/>
+      <stop offset="100%" stop-color="#6EA89B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 5 soft warm-honey rounded rays radiating from top-right (inspired by Image 5) -->
+  <line x1="41" y1="10" x2="43.5" y2="18.5" stroke="#F4CF79" stroke-width="4.2" stroke-linecap="round"/>
+  <line x1="56" y1="9" x2="54.8" y2="17.8" stroke="#F4CF79" stroke-width="4.2" stroke-linecap="round"/>
+  <line x1="70.5" y1="15.5" x2="65.2" y2="22.8" stroke="#F4CF79" stroke-width="4.2" stroke-linecap="round"/>
+  <line x1="80" y1="27.5" x2="72.4" y2="31.5" stroke="#F4CF79" stroke-width="4.2" stroke-linecap="round"/>
+  <line x1="82.5" y1="42" x2="74" y2="41.2" stroke="#F4CF79" stroke-width="4.2" stroke-linecap="round"/>
+
+  <!-- Gently tilted glowing lightbulb -->
+  <g transform="rotate(33 46 50)">
+    <!-- Soft glowing glass bulb -->
+    <path d="M46 21 C32.7 21 22 31.6 22 44.8 C22 52.8 26.2 59.8 32.4 64.2 C34.2 65.5 35.3 67.6 35.3 69.8 L35.3 71.5 L56.7 71.5 L56.7 69.8 C56.7 67.6 57.8 65.5 59.6 64.2 C65.8 59.8 70 52.8 70 44.8 C70 31.6 59.3 21 46 21 Z" fill="url(#wakaruBulbGrad)"/>
+
+    <!-- Subtle inner highlight arc -->
+    <path d="M31.5 34.5 C34.8 29.8 40.1 27.2 46 27.2" stroke="#FFFDF5" stroke-width="2.6" stroke-linecap="round" opacity="0.65"/>
+
+    <!-- Delicate white curly loop filament -->
+    <path d="M41.5 71 L41.5 47 C41.5 42.2 35.5 41.2 35.5 45.6 C35.5 49.5 41.5 50.8 46 50.8 C50.5 50.8 56.5 49.5 56.5 45.6 C56.5 41.2 50.5 42.2 50.5 47 L50.5 71" stroke="#FFFDF8" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+
+    <!-- Soft sage-mint screw cap -->
+    <rect x="33.5" y="70.5" width="25" height="12.5" rx="4.5" fill="url(#wakaruBaseGrad)"/>
+    <path d="M40 83 L52 83 C52 86.2 49.3 88.5 46 88.5 C42.7 88.5 40 86.2 40 83 Z" fill="#5D9689"/>
+  </g>
+</svg>

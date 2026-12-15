@@ -1,0 +1,114 @@
+name: Wakaru CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  linux:
+    name: Linux (Core + Desktop + Mobile FFI + Tests)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake ninja-build pkg-config \
+            libsqlite3-dev libarchive-dev nlohmann-json3-dev \
+            libpng-dev libjpeg-dev libwebp-dev libavif-dev \
+            libcurl4-openssl-dev libpugixml-dev libpoppler-cpp-dev \
+            libavformat-dev libavcodec-dev libavutil-dev ffmpeg \
+            libssl-dev catch2 \
+            qt6-base-dev qt6-declarative-dev qt6-svg-dev \
+            qt6-multimedia-dev qml6-module-qtquick qml6-module-qtquick-controls \
+            qml6-module-qtquick-layouts qml6-module-qtquick-dialogs
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DWAKARU_BUILD_TESTS=ON \
+            -DWAKARU_BUILD_DESKTOP=ON \
+            -DWAKARU_BUILD_MOBILE_FFI=ON
+
+      - name: Build
+        run: cmake --build build
+
+      - name: Run Catch2 Tests
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Offscreen QML Smoke Test
+        run: |
+          QT_QPA_PLATFORM=offscreen ./build/desktop/wakaru \
+            --data-dir /tmp/wakaru_ci_smoke --smoke-exit-ms 350
+
+  windows:
+    name: Windows x64 (MSVC + vcpkg + Qt 6)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.2'
+          modules: 'qtmultimedia qt5compat'
+          archives: 'qtbase qtdeclarative qtsvg qtmultimedia qtshadertools'
+
+      - name: Enable MSVC Developer Shell
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure & Build (vcpkg manifest)
+        shell: pwsh
+        run: |
+          cmake --preset windows-release
+          cmake --build --preset windows-release
+
+      - name: Run Tests
+        shell: pwsh
+        run: ctest --preset windows-release
+
+      - name: Package Portable Windows Build
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/wakaru-win64 | Out-Null
+          Copy-Item build-windows/desktop/wakaru.exe dist/wakaru-win64/
+          windeployqt --qmldir desktop/qml --release dist/wakaru-win64/wakaru.exe
+
+      - name: Upload Windows Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wakaru-windows-x64
+          path: dist/wakaru-win64
+
+  mobile-ffi-check:
+    name: Mobile C FFI ABI Check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install core dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake ninja-build pkg-config \
+            libsqlite3-dev libarchive-dev nlohmann-json3-dev \
+            libpng-dev libjpeg-dev libwebp-dev libavif-dev \
+            libcurl4-openssl-dev libpugixml-dev libpoppler-cpp-dev \
+            libavformat-dev libavcodec-dev libavutil-dev
+
+      - name: Build libwakaru_ffi.so
+        run: |
+          cmake -S . -B build-ffi -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DWAKARU_BUILD_TESTS=OFF \
+            -DWAKARU_BUILD_DESKTOP=OFF \
+            -DWAKARU_BUILD_MOBILE_FFI=ON
+          cmake --build build-ffi --target wakaru_ffi
+          ls -lh build-ffi/mobile/libwakaru_ffi.so

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "wakaru",
+  "version-semver": "0.1.0",
+  "description": "Local-first high-performance manga, book, document, and audiobook reader & translator",
+  "dependencies": [
+    "sqlite3",
+    "libarchive",
+    "nlohmann-json",
+    "libpng",
+    "libjpeg-turbo",
+    "libwebp",
+    "libavif",
+    "curl",
+    "pugixml",
+    "poppler",
+    "ffmpeg",
+    "openssl",
+    "catch2"
+  ]
+}
