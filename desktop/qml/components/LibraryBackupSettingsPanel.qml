@@ -8,17 +8,6 @@ ColumnLayout {
     id: root
     spacing: Theme.spacingMd
 
-    FolderDialog {
-        id: watchFolderDialog
-        onAccepted: {
-            const p = LibraryBridge.urlToLocalFile(selectedFolder)
-            if (p.length > 0) {
-                folderInput.text = p
-                LibraryBridge.scanWatchedFolder(p, true)
-            }
-        }
-    }
-
     FileDialog {
         id: exportBackupDialog
         fileMode: FileDialog.SaveFile
@@ -45,7 +34,7 @@ ColumnLayout {
         }
     }
 
-    // 1. Watched Folders
+    // 1. Per-Series Watch Folders
     WakaruCard {
         Layout.fillWidth: true
         implicitHeight: wfCol.implicitHeight + Theme.cardPadding * 2
@@ -72,57 +61,87 @@ ColumnLayout {
                     text: Theme.isCompact ? "" : L10n.t("library.rescan")
                     iconName: "refresh"
                     compact: Theme.isCompact
+                    primary: true
                     onClicked: LibraryBridge.rescanAll()
                 }
             }
 
-            GridLayout {
+            Text {
+                text: L10n.t("library.series_folders_desc")
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeCaption
+                color: Theme.textMuted
+                wrapMode: Text.WordWrap
                 Layout.fillWidth: true
-                columns: Theme.isCompact ? 1 : 2
-                columnSpacing: Theme.spacingSm
-                rowSpacing: Theme.spacingXs
+            }
 
-                WakaruTextField {
-                    id: folderInput
-                    canvasFill: true
+            Text {
+                visible: LibraryBridge.seriesFolders.length === 0 && LibraryBridge.watchedFolders.length === 0
+                text: L10n.t("library.no_series_folders")
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeCaption
+                color: Theme.textMuted
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+
+            Repeater {
+                model: LibraryBridge.seriesFolders
+                delegate: Rectangle {
+                    required property var modelData
                     Layout.fillWidth: true
-                    placeholderText: L10n.t("library.folder_placeholder")
-                }
+                    implicitHeight: sfRow.implicitHeight + Theme.spacingXs * 2
+                    radius: Theme.radiusSm
+                    color: Theme.bgCanvas
+                    border.width: Theme.borderWidth
+                    border.color: Theme.border
 
-                RowLayout {
-                    Layout.fillWidth: Theme.isCompact
-                    spacing: Theme.spacingSm
+                    RowLayout {
+                        id: sfRow
+                        anchors.fill: parent
+                        anchors.leftMargin: Theme.spacingSm
+                        anchors.rightMargin: Theme.spacingXs
+                        anchors.topMargin: Theme.spacingXs
+                        anchors.bottomMargin: Theme.spacingXs
+                        spacing: Theme.spacingSm
 
-                    WakaruButton {
-                        Layout.fillWidth: Theme.isCompact
-                        text: L10n.t("common.browse")
-                        iconName: "folder"
-                        compact: Theme.isCompact
-                        onClicked: watchFolderDialog.open()
-                    }
-                    WakaruButton {
-                        Layout.fillWidth: Theme.isCompact
-                        text: L10n.t("library.add_folder")
-                        iconName: "plus"
-                        primary: true
-                        compact: Theme.isCompact
-                        onClicked: {
-                            if (LibraryBridge.scanWatchedFolder(folderInput.text, true)) {
-                                folderInput.text = ""
+                        WakaruIcon { name: "folder"; size: Theme.iconSm; tint: Theme.accent }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            spacing: 0
+
+                            Text {
+                                text: modelData.title
+                                font.family: Theme.displayFontFamily
+                                font.pixelSize: Theme.fontSizeBody
+                                font.weight: Font.Medium
+                                color: Theme.textPrimary
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
                             }
+                            Text {
+                                text: modelData.watchFolder
+                                font.family: Theme.monoFontFamily
+                                font.pixelSize: Theme.fontSizeMicro
+                                color: Theme.textMuted
+                                elide: Text.ElideMiddle
+                                Layout.fillWidth: true
+                            }
+                        }
+
+                        WakaruButton {
+                            iconName: "refresh"
+                            subtle: true
+                            compact: true
+                            onClicked: LibraryBridge.scanSeriesFolder(modelData.seriesKey)
                         }
                     }
                 }
             }
 
-            Text {
-                visible: LibraryBridge.watchedFolders.length === 0
-                text: L10n.t("library.no_watched_folders")
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeCaption
-                color: Theme.textMuted
-            }
-
+            // Legacy standalone watched folders (shown only if any exist so user can remove them)
             Repeater {
                 model: LibraryBridge.watchedFolders
                 delegate: Rectangle {
@@ -143,7 +162,7 @@ ColumnLayout {
                         anchors.bottomMargin: Theme.spacingXs
                         spacing: Theme.spacingSm
 
-                        WakaruIcon { name: "folder"; size: Theme.iconSm; tint: Theme.accent }
+                        WakaruIcon { name: "folder"; size: Theme.iconSm; tint: Theme.textMuted }
                         Text {
                             text: modelData.path
                             font.family: Theme.monoFontFamily

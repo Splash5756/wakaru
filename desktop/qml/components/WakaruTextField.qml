@@ -7,7 +7,9 @@ TextField {
     property bool pill: false
     property bool canvasFill: false
 
+    implicitWidth: 110
     implicitHeight: Theme.controlHeight
+    clip: true
     color: Theme.textPrimary
     placeholderTextColor: Theme.textMuted
     font.family: Theme.fontFamily

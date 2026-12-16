@@ -11,6 +11,12 @@ ColumnLayout {
     property int currentSubTab: 0
     spacing: Theme.isCompact ? Theme.spacingMd : Theme.spacingLg
 
+    onCurrentSubTabChanged: {
+        if (scroller.contentItem) {
+            scroller.contentItem.contentY = 0
+        }
+    }
+
     readonly property var settingsTabs: [
         { idx: 0, labelKey: "settings.tab_appearance" },
         { idx: 1, labelKey: "settings.tab_translation" },
@@ -128,18 +134,25 @@ ColumnLayout {
 
             Item {
                 width: Theme.isCompact ? scroller.availableWidth : Math.min(scroller.availableWidth, 820)
-                implicitHeight: subStack.implicitHeight
+                implicitHeight: {
+                    if (root.currentSubTab === 0) return appearancePanel.implicitHeight
+                    if (root.currentSubTab === 1) return translationPanel.implicitHeight
+                    if (root.currentSubTab === 2) return libraryBackupPanel.implicitHeight
+                    if (root.currentSubTab === 3) return shortcutsPanel.implicitHeight
+                    return generalPanel.implicitHeight
+                }
 
                 StackLayout {
                     id: subStack
                     width: parent.width
+                    height: parent.implicitHeight
                     currentIndex: root.currentSubTab
 
-                    ThemeEditorPanel { Layout.fillWidth: true }
-                    TranslationSettingsPanel { Layout.fillWidth: true }
-                    LibraryBackupSettingsPanel { Layout.fillWidth: true }
-                    NavShortcutsSettingsPanel { Layout.fillWidth: true }
-                    GeneralSettingsPanel { Layout.fillWidth: true }
+                    ThemeEditorPanel { id: appearancePanel; Layout.fillWidth: true }
+                    TranslationSettingsPanel { id: translationPanel; Layout.fillWidth: true }
+                    LibraryBackupSettingsPanel { id: libraryBackupPanel; Layout.fillWidth: true }
+                    NavShortcutsSettingsPanel { id: shortcutsPanel; Layout.fillWidth: true }
+                    GeneralSettingsPanel { id: generalPanel; Layout.fillWidth: true }
                 }
             }
         }

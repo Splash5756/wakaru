@@ -289,10 +289,12 @@ Item {
 
                     Text {
                         visible: WebSourceBridge.homeNews.length === 0
-                        text: L10n.t("home.feed_empty")
+                        text: WebSourceBridge.lastStatus.length > 0
+                              ? WebSourceBridge.lastStatus
+                              : L10n.t("home.feed_empty")
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeCaption
-                        color: Theme.textMuted
+                        color: WebSourceBridge.lastStatus.length > 0 ? Theme.statusNotice : Theme.textMuted
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }

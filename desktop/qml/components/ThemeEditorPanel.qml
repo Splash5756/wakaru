@@ -319,6 +319,8 @@ ColumnLayout {
                 font.pixelSize: Theme.fontSizeSubtitle
                 font.weight: Font.DemiBold
                 color: Theme.textPrimary
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
             }
 
             Text {
@@ -326,6 +328,8 @@ ColumnLayout {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeCaption
                 color: Theme.textMuted
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
             }
 
             Rectangle { Layout.fillWidth: true; height: Theme.borderWidth; color: Theme.border }
@@ -394,9 +398,11 @@ ColumnLayout {
                 }
                 RowLayout {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     spacing: Theme.spacingXs
                     Slider {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         from: 11; to: 20; stepSize: 1
                         value: ThemeEngine.baseFontSize
                         onMoved: ThemeEngine.baseFontSize = Math.round(value)
@@ -424,9 +430,11 @@ ColumnLayout {
                 }
                 RowLayout {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     spacing: Theme.spacingXs
                     Slider {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         from: 0; to: 24; stepSize: 2
                         value: ThemeEngine.cornerRadius
                         onMoved: ThemeEngine.cornerRadius = Math.round(value)

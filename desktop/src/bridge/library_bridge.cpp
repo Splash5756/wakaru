@@ -1,6 +1,8 @@
 #include "bridge/library_bridge.hpp"
 
 #include "bridge/android_uri_helper.hpp"
+#include "wakaru/archive/archive_interface.hpp"
+#include "wakaru/core/hash_utils.hpp"
 #include "wakaru/core/natural_sort.hpp"
 
 #include <archive.h>
@@ -225,6 +227,13 @@ std::string LibraryBridge::effectiveSeriesKey(const LibraryItem& item) {
     return item.series_key.empty() ? ("item_" + std::to_string(item.id)) : item.series_key;
 }
 
+std::filesystem::path LibraryBridge::dataRootDir() const {
+    if (!series_meta_path_.isEmpty()) {
+        return std::filesystem::path(series_meta_path_.toStdString()).parent_path();
+    }
+    return std::filesystem::temp_directory_path() / "wakaru_data";
+}
+
 void LibraryBridge::loadSeriesMeta() {
     series_meta_.clear();
     if (series_meta_path_.isEmpty()) return;
@@ -243,6 +252,7 @@ void LibraryBridge::loadSeriesMeta() {
         meta.name = obj[QStringLiteral("name")].toString();
         meta.media_type = obj[QStringLiteral("mediaType")].toString();
         meta.cover_path = obj[QStringLiteral("coverPath")].toString();
+        meta.watch_folder = obj[QStringLiteral("watchFolder")].toString();
         meta.tracker_provider = obj[QStringLiteral("trackerProvider")].toString();
         meta.tracker_media_id = obj[QStringLiteral("trackerMediaId")].toString();
         meta.tracker_title = obj[QStringLiteral("trackerTitle")].toString();
@@ -262,6 +272,7 @@ void LibraryBridge::saveSeriesMeta() const {
         obj[QStringLiteral("name")] = meta.name;
         obj[QStringLiteral("mediaType")] = meta.media_type;
         obj[QStringLiteral("coverPath")] = meta.cover_path;
+        obj[QStringLiteral("watchFolder")] = meta.watch_folder;
         obj[QStringLiteral("trackerProvider")] = meta.tracker_provider;
         obj[QStringLiteral("trackerMediaId")] = meta.tracker_media_id;
         obj[QStringLiteral("trackerTitle")] = meta.tracker_title;
@@ -467,7 +478,202 @@ void LibraryBridge::refresh() {
         }
     }
 
+    series_folders_.clear();
+    for (const auto& entry : series_list_) {
+        const QVariantMap info = entry.toMap();
+        const QString wf = info[QStringLiteral("watchFolder")].toString();
+        if (wf.isEmpty()) continue;
+        QVariantMap row;
+        row[QStringLiteral("seriesKey")] = info[QStringLiteral("seriesKey")];
+        row[QStringLiteral("title")] = info[QStringLiteral("title")];
+        row[QStringLiteral("watchFolder")] = wf;
+        row[QStringLiteral("itemCount")] = info[QStringLiteral("itemCount")];
+        series_folders_.append(row);
+    }
+
     emit dataChanged();
+}
+
+LibraryBridge::FolderScanCounts LibraryBridge::scanSeriesFolderInternal(const std::string& key) {
+    FolderScanCounts counts;
+    const auto meta_it = series_meta_.find(key);
+    if (meta_it == series_meta_.end()) return counts;
+
+    const QString raw_folder = meta_it->second.watch_folder.trimmed();
+    if (raw_folder.isEmpty()) return counts;
+
+    const QString resolved_str =
+        materializeReadableFolder(raw_folder, dataRootDir() / "imports");
+    const std::filesystem::path root_dir(resolved_str.toStdString());
+    std::error_code ec;
+    if (!std::filesystem::exists(root_dir, ec) || !std::filesystem::is_directory(root_dir, ec)) {
+        return counts;
+    }
+
+    const MediaType preferred_type = parse_media_type_str(meta_it->second.media_type, MediaType::Unknown);
+
+    auto dir_has_direct_images = [](const std::filesystem::path& d) {
+        std::error_code dec;
+        for (const auto& e : std::filesystem::directory_iterator(d, dec)) {
+            if (dec) break;
+            if (!e.is_regular_file(dec)) continue;
+            const std::string fn = e.path().filename().string();
+            if (!fn.empty() && fn.front() == '.') continue;
+            if (archive::is_supported_image_extension(extension_lower(e.path()))) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    // Collect every chapter candidate inside this series's folder (files + image-folder chapters)
+    std::vector<std::pair<std::filesystem::path, MediaType>> candidates;
+    if (dir_has_direct_images(root_dir)) {
+        candidates.emplace_back(root_dir, MediaType::Manga);
+    }
+    for (auto it = std::filesystem::recursive_directory_iterator(
+             root_dir, std::filesystem::directory_options::skip_permission_denied, ec);
+         !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
+        const auto& p = it->path();
+        const std::string fname = p.filename().string();
+        if (!fname.empty() && fname.front() == '.') {
+            if (it->is_directory(ec)) it.disable_recursion_pending();
+            continue;
+        }
+        if (it->is_directory(ec)) {
+            if (dir_has_direct_images(p)) {
+                candidates.emplace_back(p, MediaType::Manga);
+                it.disable_recursion_pending();
+            }
+            continue;
+        }
+        if (it->is_regular_file(ec)) {
+            const MediaType mt = library::classify_file_media_type(p);
+            if (mt != MediaType::Unknown) {
+                candidates.emplace_back(p, mt);
+            }
+        }
+    }
+
+    std::sort(candidates.begin(), candidates.end(), [](const auto& a, const auto& b) {
+        return natural_less(a.first.filename().string(), b.first.filename().string());
+    });
+
+    std::set<std::string> seen_paths;
+    auto& meta = series_meta_[key];
+
+    for (const auto& [cand_path, detected_type] : candidates) {
+        const std::string path_str = cand_path.string();
+        seen_paths.insert(path_str);
+
+        std::error_code m_ec;
+        std::int64_t mtime_sec = 0;
+        if (const auto ft = std::filesystem::last_write_time(cand_path, m_ec); !m_ec) {
+            mtime_sec =
+                std::chrono::duration_cast<std::chrono::seconds>(ft.time_since_epoch()).count();
+        }
+
+        auto existing = library_repo_.find_by_source_path(path_str);
+        if (existing.is_ok() && existing.value().has_value()) {
+            LibraryItem cur = *existing.value();
+            if (cur.series_key == key && cur.source_mtime == mtime_sec) {
+                if (std::find(meta.chapter_order.begin(), meta.chapter_order.end(), cur.id) ==
+                    meta.chapter_order.end()) {
+                    meta.chapter_order.push_back(cur.id);
+                }
+                continue;
+            }
+            cur.series_key = key;
+            cur.source_mtime = mtime_sec;
+            if (auto upd = library_repo_.upsert(std::move(cur)); upd.is_ok()) {
+                ++counts.updated;
+                if (std::find(meta.chapter_order.begin(), meta.chapter_order.end(), upd.value().id) ==
+                    meta.chapter_order.end()) {
+                    meta.chapter_order.push_back(upd.value().id);
+                }
+            }
+            continue;
+        }
+
+        LibraryItem item;
+        item.source_path = path_str;
+        item.storage_mode = StorageMode::Watched;
+        item.media_type = (detected_type != MediaType::Unknown)
+                              ? detected_type
+                              : (preferred_type != MediaType::Unknown ? preferred_type : MediaType::Manga);
+        item.series_key = key;
+        item.source_mtime = mtime_sec;
+
+        if (std::filesystem::is_directory(cand_path, m_ec)) {
+            item.title = cand_path.filename().string();
+            if (archive_factory_ && archive_factory_->supports(cand_path)) {
+                if (auto opened = archive_factory_->open(cand_path); opened.is_ok()) {
+                    if (auto imgs = opened.value()->list_image_entries(); imgs.is_ok()) {
+                        item.page_count = static_cast<std::int32_t>(imgs.value().size());
+                        item.chapter_count = imgs.value().empty() ? 0 : 1;
+                    }
+                }
+            }
+            item.content_hash = sha256_hex(item.source_path + ":" + std::to_string(item.page_count));
+        } else {
+            item.title = cand_path.stem().string();
+            item.file_size = static_cast<std::int64_t>(std::filesystem::file_size(cand_path, m_ec));
+            if (auto fp = compute_file_fingerprint(cand_path); fp.is_ok()) {
+                item.content_hash = fp.value();
+            }
+            if (item.media_type == MediaType::Manga && archive_factory_ &&
+                archive_factory_->supports(cand_path)) {
+                if (auto opened = archive_factory_->open(cand_path); opened.is_ok()) {
+                    if (auto imgs = opened.value()->list_image_entries(); imgs.is_ok()) {
+                        item.page_count = static_cast<std::int32_t>(imgs.value().size());
+                        item.chapter_count = imgs.value().empty() ? 0 : 1;
+                    }
+                }
+            }
+        }
+
+        if (item.media_type == MediaType::Manga) {
+            if (auto cov = cover_extractor_.extract_cover(cand_path, item.source_path, false);
+                cov.is_ok()) {
+                item.cover_path = cov.value().string();
+            }
+        }
+
+        if (auto inserted = library_repo_.upsert(std::move(item)); inserted.is_ok()) {
+            ++counts.added;
+            if (std::find(meta.chapter_order.begin(), meta.chapter_order.end(), inserted.value().id) ==
+                meta.chapter_order.end()) {
+                meta.chapter_order.push_back(inserted.value().id);
+            }
+        }
+    }
+
+    // Prune watched items belonging to THIS series's folder that were removed from disk
+    const std::string root_prefix = root_dir.generic_string();
+    if (auto all = library_repo_.list_all(); all.is_ok()) {
+        for (const auto& item : all.value()) {
+            if (item.storage_mode != StorageMode::Watched || effectiveSeriesKey(item) != key) {
+                continue;
+            }
+            const std::string cand_gen = std::filesystem::path(item.source_path).generic_string();
+            const bool inside_folder =
+                cand_gen == root_prefix ||
+                (cand_gen.size() > root_prefix.size() &&
+                 cand_gen.compare(0, root_prefix.size(), root_prefix) == 0 &&
+                 (root_prefix.back() == '/' || cand_gen[root_prefix.size()] == '/'));
+            if (inside_folder && !seen_paths.contains(item.source_path)) {
+                if (auto rm = library_repo_.remove(item.id); rm.is_ok() && rm.value()) {
+                    ++counts.removed;
+                    meta.chapter_order.erase(
+                        std::remove(meta.chapter_order.begin(), meta.chapter_order.end(), item.id),
+                        meta.chapter_order.end());
+                }
+            }
+        }
+    }
+
+    saveSeriesMeta();
+    return counts;
 }
 
 bool LibraryBridge::scanWatchedFolder(const QString& folder_path, bool recursive) {
@@ -476,11 +682,7 @@ bool LibraryBridge::scanWatchedFolder(const QString& folder_path, bool recursive
         setLastStatus(QStringLiteral("Folder path is empty"));
         return false;
     }
-    const std::filesystem::path imports_root =
-        series_meta_path_.isEmpty()
-            ? (std::filesystem::temp_directory_path() / "wakaru_imports")
-            : (std::filesystem::path(series_meta_path_.toStdString()).parent_path() / "imports");
-    const QString resolved = materializeReadableFolder(cleaned, imports_root);
+    const QString resolved = materializeReadableFolder(cleaned, dataRootDir() / "imports");
     auto res = scanner_.scan_watched_folder(resolved.toStdString(), recursive);
     if (!res) {
         setLastStatus(QString::fromStdString(res.error().message));
@@ -495,16 +697,40 @@ bool LibraryBridge::scanWatchedFolder(const QString& folder_path, bool recursive
 }
 
 bool LibraryBridge::rescanAll() {
-    auto res = scanner_.scan_all_watched_folders();
-    if (!res) {
-        setLastStatus(QString::fromStdString(res.error().message));
-        return false;
+    int added = 0;
+    int updated = 0;
+    int removed = 0;
+
+    // 1. Scan every series's linked watch folder (keeps all chapters inside their owning series!)
+    std::vector<std::string> keys;
+    keys.reserve(series_meta_.size());
+    for (const auto& [k, m] : series_meta_) {
+        if (!m.watch_folder.trimmed().isEmpty()) {
+            keys.push_back(k);
+        }
     }
+    for (const auto& k : keys) {
+        const auto c = scanSeriesFolderInternal(k);
+        added += c.added;
+        updated += c.updated;
+        removed += c.removed;
+    }
+
+    // 2. Also scan any legacy standalone watched folders if present
+    if (!watched_folders_.isEmpty()) {
+        auto res = scanner_.scan_all_watched_folders();
+        if (res.is_ok()) {
+            added += res.value().added;
+            updated += res.value().updated;
+            removed += res.value().removed;
+        }
+    }
+
     refresh();
     setLastStatus(QStringLiteral("Rescan complete: +%1 added, %2 updated, %3 removed")
-                      .arg(res.value().added)
-                      .arg(res.value().updated)
-                      .arg(res.value().removed));
+                      .arg(added)
+                      .arg(updated)
+                      .arg(removed));
     return true;
 }
 
@@ -643,7 +869,9 @@ bool LibraryBridge::assignItemToSeries(qint64 item_id,
     return true;
 }
 
-QString LibraryBridge::createSeries(const QString& name, const QString& media_type) {
+QString LibraryBridge::createSeries(const QString& name,
+                                    const QString& media_type,
+                                    const QString& watch_folder) {
     const QString cleaned_name = name.trimmed();
     if (cleaned_name.isEmpty()) {
         setLastStatus(QStringLiteral("Series name cannot be empty"));
@@ -660,15 +888,79 @@ QString LibraryBridge::createSeries(const QString& name, const QString& media_ty
         key = base_key + QStringLiteral("-") + QString::number(suffix++);
     }
 
+    QString bound_folder = watch_folder.trimmed();
+    if (bound_folder.isEmpty()) {
+        // Automatically create and bind a clean empty folder for this series!
+        const std::filesystem::path auto_dir = dataRootDir() / "series" / key.toStdString();
+        std::error_code ec;
+        std::filesystem::create_directories(auto_dir, ec);
+        bound_folder = QString::fromStdString(auto_dir.string());
+    } else {
+        bound_folder = materializeReadableFolder(bound_folder, dataRootDir() / "imports");
+    }
+
     SeriesMeta meta;
     meta.key = key;
     meta.name = cleaned_name;
     meta.media_type = media_type.trimmed().isEmpty() ? QStringLiteral("manga") : media_type.trimmed();
+    meta.watch_folder = bound_folder;
     series_meta_[key.toStdString()] = std::move(meta);
     saveSeriesMeta();
+
+    const auto counts = scanSeriesFolderInternal(key.toStdString());
     refresh();
-    setLastStatus(QStringLiteral("Series created: ") + cleaned_name);
+    if (counts.added > 0) {
+        setLastStatus(QStringLiteral("Series created: %1 (+%2 chapter(s))")
+                          .arg(cleaned_name)
+                          .arg(counts.added));
+    } else {
+        setLastStatus(QStringLiteral("Series created: ") + cleaned_name);
+    }
     return key;
+}
+
+bool LibraryBridge::setSeriesWatchFolder(const QString& series_key, const QString& folder_path) {
+    const std::string key = series_key.trimmed().toStdString();
+    const QString cleaned = folder_path.trimmed();
+    if (key.empty() || cleaned.isEmpty()) {
+        setLastStatus(QStringLiteral("Folder path is empty"));
+        return false;
+    }
+
+    const QString resolved = materializeReadableFolder(cleaned, dataRootDir() / "imports");
+    auto& meta = series_meta_[key];
+    if (meta.key.isEmpty()) meta.key = QString::fromStdString(key);
+    meta.watch_folder = resolved;
+    saveSeriesMeta();
+
+    const auto counts = scanSeriesFolderInternal(key);
+    refresh();
+    setLastStatus(QStringLiteral("Series folder linked: +%1 added, %2 updated, %3 removed")
+                      .arg(counts.added)
+                      .arg(counts.updated)
+                      .arg(counts.removed));
+    return true;
+}
+
+bool LibraryBridge::scanSeriesFolder(const QString& series_key) {
+    const std::string key = series_key.trimmed().toStdString();
+    if (key.empty()) return false;
+    auto& meta = series_meta_[key];
+    if (meta.key.isEmpty()) meta.key = QString::fromStdString(key);
+    if (meta.watch_folder.trimmed().isEmpty()) {
+        const std::filesystem::path auto_dir = dataRootDir() / "series" / key;
+        std::error_code ec;
+        std::filesystem::create_directories(auto_dir, ec);
+        meta.watch_folder = QString::fromStdString(auto_dir.string());
+        saveSeriesMeta();
+    }
+    const auto counts = scanSeriesFolderInternal(key);
+    refresh();
+    setLastStatus(QStringLiteral("Series folder scanned: +%1 added, %2 updated, %3 removed")
+                      .arg(counts.added)
+                      .arg(counts.updated)
+                      .arg(counts.removed));
+    return true;
 }
 
 QVariantMap LibraryBridge::getSeriesInfo(const QString& series_key) const {
@@ -709,6 +1001,7 @@ QVariantMap LibraryBridge::getSeriesInfo(const QString& series_key) const {
         out[QStringLiteral("coverUrl")] =
             !it->second.cover_path.isEmpty() ? path_to_file_url(it->second.cover_path.toStdString())
                                              : inferred_cover;
+        out[QStringLiteral("watchFolder")] = it->second.watch_folder;
         out[QStringLiteral("trackerProvider")] = it->second.tracker_provider;
         out[QStringLiteral("trackerMediaId")] = it->second.tracker_media_id;
         out[QStringLiteral("trackerTitle")] = it->second.tracker_title;
@@ -717,6 +1010,7 @@ QVariantMap LibraryBridge::getSeriesInfo(const QString& series_key) const {
             inferred_title.isEmpty() ? QString::fromStdString(key) : inferred_title;
         out[QStringLiteral("mediaType")] = inferred_type;
         out[QStringLiteral("coverUrl")] = inferred_cover;
+        out[QStringLiteral("watchFolder")] = QString{};
         out[QStringLiteral("trackerProvider")] = QString{};
         out[QStringLiteral("trackerMediaId")] = QString{};
         out[QStringLiteral("trackerTitle")] = QString{};

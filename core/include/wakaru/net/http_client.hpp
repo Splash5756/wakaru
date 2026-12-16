@@ -85,6 +85,11 @@ public:
     CurlHttpClient();
     ~CurlHttpClient() override = default;
 
+    // Configures an explicit CA bundle PEM file (e.g. bundled Mozilla root CAs extracted
+    // to app data dir on Android/Windows/Linux) for 100% reliable cross-platform TLS.
+    static void set_ca_bundle_path(std::string path);
+    [[nodiscard]] static std::string ca_bundle_path();
+
     [[nodiscard]] Result<HttpResponse> send(const HttpRequest& request) const override;
 };
 

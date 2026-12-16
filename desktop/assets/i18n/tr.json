@@ -283,6 +283,16 @@
   "settings.concurrent_audio": "Okurken arka planda sesli kitap çal",
   "settings.concurrent_audio_desc": "Okuma sırasında sesli kitap oynatıcısını arka planda açık tutar.",
 
+  "edit.change_cover_short": "Kapak",
+  "edit.watch_folder": "Seri İzleme Klasörü",
+  "edit.change_folder": "Klasör Değiştir",
+  "edit.scan_folder": "Tara",
+  "wizard.watch_folder": "İzleme Klasörü (İsteğe Bağlı)",
+  "wizard.watch_folder_auto": "Seçilmezse seri için otomatik boş klasör bağlanır",
+  "wizard.clear_folder": "Temizle",
+  "library.series_folders_desc": "Her serinin kendine ait izleme klasörü vardır. Klasöre bölüm ekleyip tarayabilirsiniz.",
+  "library.no_series_folders": "Otomatik izleme klasörü bağlamak için önce bir seri oluşturun.",
+
   "reader.page": "Sayfa",
   "reader.mode_single": "Tekli",
   "reader.mode_double": "Çiftli",

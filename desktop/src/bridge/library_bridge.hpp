@@ -23,6 +23,7 @@ struct SeriesMeta {
     QString name;
     QString media_type;
     QString cover_path;
+    QString watch_folder;
     QString tracker_provider;
     QString tracker_media_id;
     QString tracker_title;
@@ -71,6 +72,7 @@ class LibraryBridge final : public QObject {
     Q_PROPERTY(QVariantList recentItems READ recentItems NOTIFY dataChanged)
     Q_PROPERTY(QVariantList bookmarks READ bookmarks NOTIFY dataChanged)
     Q_PROPERTY(QVariantList watchedFolders READ watchedFolders NOTIFY dataChanged)
+    Q_PROPERTY(QVariantList seriesFolders READ seriesFolders NOTIFY dataChanged)
     Q_PROPERTY(QVariantList seriesList READ seriesList NOTIFY dataChanged)
     Q_PROPERTY(QVariantList filteredSeriesList READ filteredSeriesList NOTIFY filteredSeriesChanged)
     Q_PROPERTY(int totalCount READ totalCount NOTIFY dataChanged)
@@ -96,6 +98,7 @@ public:
     [[nodiscard]] QVariantList recentItems() const { return recent_items_; }
     [[nodiscard]] QVariantList bookmarks() const { return bookmarks_; }
     [[nodiscard]] QVariantList watchedFolders() const { return watched_folders_; }
+    [[nodiscard]] QVariantList seriesFolders() const { return series_folders_; }
     [[nodiscard]] QVariantList seriesList() const { return series_list_; }
     [[nodiscard]] QVariantList filteredSeriesList() const { return filtered_series_list_; }
     [[nodiscard]] int totalCount() const noexcept { return total_count_; }
@@ -126,8 +129,12 @@ public:
                                         const QString& series_key,
                                         const QString& custom_title = {});
 
-    // Series lifecycle & editing (used by 3-step Add Wizard and Series Edit Modal)
-    Q_INVOKABLE QString createSeries(const QString& name, const QString& media_type = QStringLiteral("manga"));
+    // Series lifecycle & editing (used by Add Wizard, Series Edit Modal & Per-Series Watch Folders)
+    Q_INVOKABLE QString createSeries(const QString& name,
+                                     const QString& media_type = QStringLiteral("manga"),
+                                     const QString& watch_folder = {});
+    Q_INVOKABLE bool setSeriesWatchFolder(const QString& series_key, const QString& folder_path);
+    Q_INVOKABLE bool scanSeriesFolder(const QString& series_key);
     Q_INVOKABLE QVariantMap getSeriesInfo(const QString& series_key) const;
     Q_INVOKABLE QVariantList itemsForSeries(const QString& series_key) const;
     Q_INVOKABLE bool renameSeries(const QString& series_key, const QString& new_name);
@@ -164,6 +171,13 @@ signals:
 
 private:
     static std::string effectiveSeriesKey(const LibraryItem& item);
+    std::filesystem::path dataRootDir() const;
+    struct FolderScanCounts {
+        int added = 0;
+        int updated = 0;
+        int removed = 0;
+    };
+    FolderScanCounts scanSeriesFolderInternal(const std::string& key);
     void applyFilter();
     void rebuildSeriesList();
     void loadSeriesMeta();
@@ -187,6 +201,7 @@ private:
     QVariantList recent_items_;
     QVariantList bookmarks_;
     QVariantList watched_folders_;
+    QVariantList series_folders_;
     QVariantList series_list_;
     QVariantList filtered_series_list_;
 

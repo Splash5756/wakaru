@@ -2,7 +2,46 @@
 
 #include "wakaru/db/migration.hpp"
 
+#include <QFile>
+#include <QFileInfo>
+
+static void ensure_wakaru_resources_for_certs() {
+    Q_INIT_RESOURCE(resources);
+}
+
 namespace wakaru::desktop {
+
+namespace {
+
+void install_bundled_ca_certificates(const std::filesystem::path& data_dir) {
+    ensure_wakaru_resources_for_certs();
+    QFile res(QStringLiteral(":/wakaru/certs/cacert.pem"));
+    if (!res.open(QIODevice::ReadOnly)) {
+        return;
+    }
+    const QByteArray pem = res.readAll();
+    if (pem.isEmpty()) {
+        return;
+    }
+
+    const std::filesystem::path dest = data_dir / "cacert.pem";
+    std::error_code ec;
+    const bool need_write =
+        !std::filesystem::exists(dest, ec) ||
+        static_cast<qint64>(std::filesystem::file_size(dest, ec)) != pem.size();
+    if (need_write) {
+        QFile out(QString::fromStdString(dest.string()));
+        if (out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+            out.write(pem);
+            out.close();
+        }
+    }
+    if (std::filesystem::is_regular_file(dest, ec)) {
+        net::CurlHttpClient::set_ca_bundle_path(dest.string());
+    }
+}
+
+}  // namespace
 
 AppController::AppController(std::filesystem::path data_dir,
                              std::shared_ptr<net::IHttpClient> http_client,
@@ -13,6 +52,7 @@ AppController::AppController(std::filesystem::path data_dir,
                                : std::make_shared<net::CurlHttpClient>()) {
     std::error_code ec;
     std::filesystem::create_directories(data_dir_, ec);
+    install_bundled_ca_certificates(data_dir_);
 
     const auto db_path = data_dir_ / "wakaru.db";
     (void)db_.open(db_path);

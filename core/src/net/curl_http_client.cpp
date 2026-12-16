@@ -22,6 +22,8 @@ namespace {
 
 std::once_flag g_curl_init_flag;
 std::once_flag g_ca_bundle_flag;
+std::mutex g_ca_path_mutex;
+std::string g_explicit_ca_bundle_path;
 std::string g_ca_bundle_pem;
 std::string g_ca_path_dir;
 bool g_curl_supports_http2 = false;
@@ -236,6 +238,16 @@ CurlHttpClient::CurlHttpClient() {
     ensure_curl_initialized();
 }
 
+void CurlHttpClient::set_ca_bundle_path(std::string path) {
+    std::scoped_lock lock(g_ca_path_mutex);
+    g_explicit_ca_bundle_path = std::move(path);
+}
+
+std::string CurlHttpClient::ca_bundle_path() {
+    std::scoped_lock lock(g_ca_path_mutex);
+    return g_explicit_ca_bundle_path;
+}
+
 Result<HttpResponse> CurlHttpClient::send(const HttpRequest& request) const {
     if (request.url.empty()) {
         return Result<HttpResponse>::err(ErrorCode::InvalidArgument, "HTTP request URL is empty");
@@ -266,10 +278,18 @@ Result<HttpResponse> CurlHttpClient::send(const HttpRequest& request) const {
             curl_easy_setopt(curl.get(), CURLOPT_FORBID_REUSE, 1L);
         }
 
-        // Configure TLS trust roots cleanly across Android (Conscrypt/system cacerts), Windows, and Linux.
+        // Configure TLS trust roots cleanly across Android, Windows, and Linux.
+        // Priority 1: Explicit bundled Mozilla CA file (extracted to app data_dir).
+        // Priority 2: Runtime-collected PEM bundle blob (Android system cacerts / env).
+        // Priority 3: System CA directory / Windows Native CA store.
         curl_easy_setopt(curl.get(), CURLOPT_SSL_VERIFYPEER, 1L);
         curl_easy_setopt(curl.get(), CURLOPT_SSL_VERIFYHOST, 2L);
-        if (!g_ca_bundle_pem.empty()) {
+        const std::string configured_ca_file = ca_bundle_path();
+        std::error_code ca_ec;
+        if (!configured_ca_file.empty() && std::filesystem::is_regular_file(configured_ca_file, ca_ec)) {
+            curl_easy_setopt(curl.get(), CURLOPT_CAINFO, configured_ca_file.c_str());
+            curl_easy_setopt(curl.get(), CURLOPT_CAPATH, nullptr);
+        } else if (!g_ca_bundle_pem.empty()) {
             curl_easy_setopt(curl.get(), CURLOPT_CAINFO, nullptr);
             curl_easy_setopt(curl.get(), CURLOPT_CAPATH, nullptr);
 #ifdef CURLOPT_CAINFO_BLOB
@@ -284,7 +304,9 @@ Result<HttpResponse> CurlHttpClient::send(const HttpRequest& request) const {
             curl_easy_setopt(curl.get(), CURLOPT_CAPATH, g_ca_path_dir.c_str());
         }
 #if defined(_WIN32) && defined(CURLSSLOPT_NATIVE_CA)
-        curl_easy_setopt(curl.get(), CURLOPT_SSL_OPTIONS, static_cast<long>(CURLSSLOPT_NATIVE_CA));
+        else {
+            curl_easy_setopt(curl.get(), CURLOPT_SSL_OPTIONS, static_cast<long>(CURLSSLOPT_NATIVE_CA));
+        }
 #endif
 
         curl_easy_setopt(curl.get(), CURLOPT_URL, request.url.c_str());

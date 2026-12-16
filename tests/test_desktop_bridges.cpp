@@ -805,6 +805,51 @@ TEST_CASE("Phase 5: MangaReader, DocumentReader, Side Translation Card cache, Au
         REQUIRE(controller.libraryBridge()->importFilesToSeries(urls, "s_doc", "Batch 1", "book") == 1);
     }
 
+    // ---- Test G: Bundled Mozilla CA cert extraction + Per-Series Watch Folders ----
+    {
+        // 1. AppController extracts :/wakaru/certs/cacert.pem into data_dir/cacert.pem & configures CurlHttpClient!
+        const auto ca_file = temp_dir / "data" / "cacert.pem";
+        REQUIRE(std::filesystem::exists(ca_file));
+        REQUIRE(std::filesystem::file_size(ca_file) > 50000);
+        REQUIRE(net::CurlHttpClient::ca_bundle_path() == ca_file.string());
+
+        // 2. Creating a series WITHOUT a folder automatically creates & binds an empty folder!
+        const QString auto_key = controller.libraryBridge()->createSeries("Auto Folder Series", "book");
+        REQUIRE_FALSE(auto_key.isEmpty());
+        const QVariantMap auto_info = controller.libraryBridge()->getSeriesInfo(auto_key);
+        const QString auto_folder = auto_info["watchFolder"].toString();
+        REQUIRE_FALSE(auto_folder.isEmpty());
+        REQUIRE(std::filesystem::is_directory(auto_folder.toStdString()));
+
+        // Dropping 2 files into that auto-created folder and calling rescanAll() adds BOTH as chapters of THAT series!
+        {
+            std::ofstream f1(std::filesystem::path(auto_folder.toStdString()) / "ch01.txt");
+            f1 << "Chapter 1 text";
+            std::ofstream f2(std::filesystem::path(auto_folder.toStdString()) / "ch02.txt");
+            f2 << "Chapter 2 text";
+        }
+        REQUIRE(controller.libraryBridge()->rescanAll());
+        const QVariantList auto_chapters = controller.libraryBridge()->itemsForSeries(auto_key);
+        REQUIRE(auto_chapters.size() == 2);
+
+        // 3. Creating a series WITH a custom folder imports all files inside strictly under THAT series (never spawning stray series!)
+        const auto custom_dir = temp_dir / "custom_series_folder";
+        std::filesystem::create_directories(custom_dir);
+        {
+            std::ofstream f1(custom_dir / "vol1.md");
+            f1 << "# Vol 1";
+            std::ofstream f2(custom_dir / "vol2.md");
+            f2 << "# Vol 2";
+        }
+        const int series_before = controller.libraryBridge()->seriesList().size();
+        const QString bound_key = controller.libraryBridge()->createSeries(
+            "Bound Folder Series", "book", QString::fromStdString(custom_dir.string()));
+        REQUIRE_FALSE(bound_key.isEmpty());
+        REQUIRE(controller.libraryBridge()->seriesList().size() == series_before + 1);
+        REQUIRE(controller.libraryBridge()->itemsForSeries(bound_key).size() == 2);
+        REQUIRE_FALSE(controller.libraryBridge()->seriesFolders().isEmpty());
+    }
+
     ap->stopAndUnload();
     dr->close();
     mr->close();

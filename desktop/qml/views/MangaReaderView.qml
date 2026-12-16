@@ -17,6 +17,9 @@ FocusScope {
     property real dragEndY: 0
     property bool draggingRegion: false
     property bool syncingWebtoonFromScroll: false
+    property int pendingWebtoonPage: -1
+    property real swipeOffsetX: 0
+    property bool swipingHorizontal: false
 
     signal backRequested()
     signal fullscreenToggleRequested(bool enterFullscreen)
@@ -55,6 +58,21 @@ FocusScope {
         } else if (ev.key === Qt.Key_0) {
             MangaReader.resetZoom()
             ev.accepted = true
+        }
+    }
+
+    // Debounce Webtoon scroll -> SQLite progress save so rapid touch flicking stays 120fps smooth!
+    Timer {
+        id: webtoonPageSyncTimer
+        interval: 280
+        repeat: false
+        onTriggered: {
+            if (root.pendingWebtoonPage >= 0 && root.pendingWebtoonPage !== MangaReader.currentPage
+                    && MangaReader.readingMode === "webtoon") {
+                root.syncingWebtoonFromScroll = true
+                MangaReader.goToPage(root.pendingWebtoonPage)
+                root.syncingWebtoonFromScroll = false
+            }
         }
     }
 
@@ -408,22 +426,69 @@ FocusScope {
                     }
                 }
 
-                // Single-click canvas ONLY toggles floating bars (Focus Mode) — NEVER forces fullscreen!
+                // Pinch-to-zoom on Android/touchpads
+                PinchHandler {
+                    target: null
+                    enabled: !root.regionSelectActive
+                    property real startZoom: 1.0
+                    onActiveChanged: {
+                        if (active) {
+                            startZoom = MangaReader.zoomLevel
+                        }
+                    }
+                    onActiveScaleChanged: {
+                        if (active) {
+                            const next = Math.max(0.5, Math.min(3.5, startZoom * activeScale))
+                            MangaReader.zoomLevel = Math.round(next * 20) / 20
+                        }
+                    }
+                }
+
+                // Single-tap toggles Focus Mode; horizontal swipe turns pages in Single & Double modes!
                 MouseArea {
                     anchors.fill: parent
                     enabled: !root.regionSelectActive
                     property real pressX: 0
                     property real pressY: 0
+                    property bool canSwipeTurn: false
                     onPressed: function(mouse) {
                         pressX = mouse.x
                         pressY = mouse.y
+                        canSwipeTurn = (pageFlick.contentWidth <= pageFlick.width + 6)
+                        root.swipingHorizontal = false
                         mouse.accepted = true
                     }
-                    onReleased: function(mouse) {
-                        const dist = Math.hypot(mouse.x - pressX, mouse.y - pressY)
-                        if (dist < 6) {
-                            MangaReader.toggleFocusMode()
+                    onPositionChanged: function(mouse) {
+                        if (!canSwipeTurn) return
+                        const dx = mouse.x - pressX
+                        const dy = mouse.y - pressY
+                        if (Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+                            root.swipingHorizontal = true
+                            root.swipeOffsetX = Math.max(-pageFlick.width * 0.35,
+                                                         Math.min(pageFlick.width * 0.35, dx * 0.45))
                         }
+                    }
+                    onReleased: function(mouse) {
+                        const dx = mouse.x - pressX
+                        const dy = mouse.y - pressY
+                        const dist = Math.hypot(dx, dy)
+                        const wasSwiping = root.swipingHorizontal
+                        root.swipingHorizontal = false
+                        root.swipeOffsetX = 0
+
+                        if (dist < 10) {
+                            MangaReader.toggleFocusMode()
+                        } else if (canSwipeTurn && (wasSwiping || (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2))) {
+                            if (dx < -44) {
+                                MangaReader.nextPage()
+                            } else if (dx > 44) {
+                                MangaReader.prevPage()
+                            }
+                        }
+                    }
+                    onCanceled: {
+                        root.swipingHorizontal = false
+                        root.swipeOffsetX = 0
                     }
                 }
 
@@ -435,8 +500,13 @@ FocusScope {
                     height: MangaReader.readingMode === "double"
                             ? Math.max(leftSpreadImg.height, rightSpreadImg.height)
                             : singlePageImg.height
-                    x: Math.max(0, (pageFlick.width - width) / 2)
+                    x: Math.max(0, (pageFlick.width - width) / 2) + root.swipeOffsetX
                     y: Math.max(0, (pageFlick.height - height) / 2)
+
+                    Behavior on x {
+                        enabled: !root.swipingHorizontal
+                        NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                    }
 
                     // Single page image + coordinate-mapped AI bubble overlay
                     Image {
@@ -516,7 +586,7 @@ FocusScope {
                 }
             }
 
-            // -------- MODE 3: VERTICAL CONTINUOUS (WEBTOON) WITH FAST WHEEL SCROLL --------
+            // -------- MODE 3: VERTICAL CONTINUOUS (WEBTOON) WITH BUTTERY-SMOOTH TOUCH MOMENTUM --------
             ListView {
                 id: webtoonList
                 visible: MangaReader.readingMode === "webtoon"
@@ -524,13 +594,15 @@ FocusScope {
                 anchors.margins: MangaReader.focusMode ? 0 : Theme.borderWidth
                 clip: true
                 spacing: 0
-                cacheBuffer: 1800
-                maximumFlickVelocity: 7000
-                flickDeceleration: 2400
+                cacheBuffer: 3600
+                pixelAligned: true
+                boundsBehavior: Flickable.DragAndOvershootBounds
+                maximumFlickVelocity: 9500
+                flickDeceleration: 900
                 interactive: !root.regionSelectActive
                 model: MangaReader.isOpen ? MangaReader.pageCount : 0
 
-                // Fast smooth wheel scroll (+ Ctrl+Wheel zoom) for Webtoon!
+                // Fast smooth wheel scroll (+ Ctrl+Wheel zoom) for Desktop Webtoon!
                 WheelHandler {
                     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                     onWheel: function(ev) {
@@ -545,13 +617,18 @@ FocusScope {
                     }
                 }
 
+                // Non-stealing tap handler so rapid touch flicking is never delayed!
+                TapHandler {
+                    enabled: !root.regionSelectActive
+                    onTapped: MangaReader.toggleFocusMode()
+                }
+
                 onContentYChanged: {
                     if (!visible || count <= 0) return
                     const idx = indexAt(width * 0.5, contentY + height * 0.35)
                     if (idx >= 0 && idx !== MangaReader.currentPage) {
-                        root.syncingWebtoonFromScroll = true
-                        MangaReader.goToPage(idx)
-                        root.syncingWebtoonFromScroll = false
+                        root.pendingWebtoonPage = idx
+                        webtoonPageSyncTimer.restart()
                     }
                 }
 
@@ -566,20 +643,13 @@ FocusScope {
                         anchors.horizontalCenter: parent.horizontalCenter
                         source: MangaReader.isOpen ? MangaReader.pageImageUrl(index) : ""
                         asynchronous: true
-                        cache: false
+                        cache: true
                         smooth: true
                         fillMode: Image.PreserveAspectFit
                         width: Theme.isCompact
                                ? webtoonList.width * MangaReader.zoomLevel
                                : Math.min(webtoonList.width, Math.max(Theme.cardWidth * 2, webtoonList.width * 0.72 * MangaReader.zoomLevel))
                         height: implicitWidth > 0 ? width * (implicitHeight / implicitWidth) : webtoonList.height * 0.85
-
-                        // Click webtoon page ONLY toggles floating bars (no fullscreen!)
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: !root.regionSelectActive
-                            onClicked: MangaReader.toggleFocusMode()
-                        }
 
                         // Coordinate-mapped AI bubbles rendered right on top of each webtoon page!
                         MangaBubbleOverlay {

@@ -2,6 +2,7 @@
     <qresource prefix="/wakaru">
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="i18n/tr.json">i18n/tr.json</file>
+        <file alias="certs/cacert.pem">certs/cacert.pem</file>
         <file alias="icons/wakaru_logo.svg">icons/wakaru_logo.svg</file>
         <file alias="icons/home.svg">icons/home.svg</file>
         <file alias="icons/library.svg">icons/library.svg</file>

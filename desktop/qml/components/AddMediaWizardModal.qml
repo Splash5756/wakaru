@@ -23,6 +23,7 @@ Popup {
     property string activeSeriesKey: ""
     property string activeSeriesName: ""
     property string activeMediaType: "manga"
+    property string selectedWatchFolder: ""
     property string trackerProvider: "anilist"
     property string linkedTrackerLabel: ""
     property string importSourceTab: "local" // "local" | "mangadex" | "web"
@@ -101,6 +102,7 @@ Popup {
         activeSeriesKey = preselectedKey || ""
         activeSeriesName = ""
         activeMediaType = "manga"
+        selectedWatchFolder = ""
         linkedTrackerLabel = ""
         importSourceTab = "local"
         newSeriesNameInput.text = ""
@@ -129,7 +131,7 @@ Popup {
     function proceedCreateSeriesStep0() {
         const name = newSeriesNameInput.text.trim()
         if (name.length === 0) return
-        const created = LibraryBridge.createSeries(name, activeMediaType)
+        const created = LibraryBridge.createSeries(name, activeMediaType, selectedWatchFolder)
         if (created.length === 0) return
         activeSeriesKey = created
         activeSeriesName = name
@@ -153,11 +155,25 @@ Popup {
     }
 
     FolderDialog {
+        id: seriesWatchFolderDialog
+        onAccepted: {
+            const p = LibraryBridge.urlToLocalFile(selectedFolder)
+            if (p.length > 0) {
+                root.selectedWatchFolder = p
+            }
+        }
+    }
+
+    FolderDialog {
         id: watchFolderDialog
         onAccepted: {
             const p = LibraryBridge.urlToLocalFile(selectedFolder)
             if (p.length > 0) {
-                LibraryBridge.scanWatchedFolder(p, true)
+                if (root.activeSeriesKey.length > 0) {
+                    LibraryBridge.setSeriesWatchFolder(root.activeSeriesKey, p)
+                } else {
+                    LibraryBridge.scanWatchedFolder(p, true)
+                }
             }
         }
     }
@@ -298,96 +314,169 @@ Popup {
                           : (root.step === 0 ? 2 : 3)
 
             // ==================== 0: CREATE NEW SERIES FORM ====================
-            ColumnLayout {
-                spacing: Theme.spacingSm
+            ScrollView {
+                id: createSeriesScroll
+                clip: true
+                contentWidth: availableWidth
 
-                Text {
-                    text: L10n.t("wizard.series_name")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeBody
-                    font.weight: Font.Medium
-                    color: Theme.textPrimary
-                }
-
-                WakaruTextField {
-                    id: newSeriesNameInput
-                    Layout.fillWidth: true
-                    canvasFill: true
-                    placeholderText: L10n.t("wizard.series_name_placeholder")
-                    onAccepted: root.proceedCreateSeriesStep0()
-                }
-
-                Text {
-                    Layout.topMargin: Theme.spacingXs
-                    text: L10n.t("wizard.media_type")
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeBody
-                    font.weight: Font.Medium
-                    color: Theme.textPrimary
-                }
-
-                SegmentedControl {
-                    Layout.fillWidth: true
-                    currentId: root.activeMediaType
-                    options: [
-                        { id: "manga", label: L10n.t("library.filter_manga") },
-                        { id: "book", label: L10n.t("library.filter_books") },
-                        { id: "document", label: L10n.t("wizard.type_doc") },
-                        { id: "audiobook", label: L10n.t("library.filter_audio") }
-                    ]
-                    onSelected: function(id) { root.activeMediaType = id }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.topMargin: Theme.spacingSm
+                ColumnLayout {
+                    width: createSeriesScroll.availableWidth
                     spacing: Theme.spacingSm
 
                     Text {
-                        text: L10n.t("settings.series_context")
+                        text: L10n.t("wizard.series_name")
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeBody
                         font.weight: Font.Medium
                         color: Theme.textPrimary
-                    }
-
-                    Item { Layout.fillWidth: true }
-
-                    WakaruButton {
-                        visible: TranslationBridge.hasApiConfigured
-                        text: L10n.t("ai.summary_btn")
-                        iconName: "sparkles"
-                        compact: true
-                        enabled: !TranslationBridge.busy && newSeriesNameInput.text.trim().length > 0
-                        onClicked: TranslationBridge.summarizeSeriesWithAi("__wizard_new__", newSeriesNameInput.text)
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.spacingSm
-                    WakaruTextField {
-                        id: wizCtxChars
                         Layout.fillWidth: true
-                        canvasFill: true
-                        placeholderText: L10n.t("settings.ctx_characters")
                     }
+
                     WakaruTextField {
-                        id: wizCtxTone
+                        id: newSeriesNameInput
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         canvasFill: true
-                        placeholderText: L10n.t("settings.ctx_tone")
+                        placeholderText: L10n.t("wizard.series_name_placeholder")
+                        onAccepted: root.proceedCreateSeriesStep0()
+                    }
+
+                    Text {
+                        Layout.topMargin: Theme.spacingXs
+                        text: L10n.t("wizard.media_type")
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeBody
+                        font.weight: Font.Medium
+                        color: Theme.textPrimary
+                        Layout.fillWidth: true
+                    }
+
+                    SegmentedControl {
+                        Layout.fillWidth: true
+                        currentId: root.activeMediaType
+                        options: [
+                            { id: "manga", label: L10n.t("library.filter_manga") },
+                            { id: "book", label: L10n.t("library.filter_books") },
+                            { id: "document", label: L10n.t("wizard.type_doc") },
+                            { id: "audiobook", label: L10n.t("library.filter_audio") }
+                        ]
+                        onSelected: function(id) { root.activeMediaType = id }
+                    }
+
+                    // Optional Series Watch Folder (auto-creates an empty folder if left blank!)
+                    Text {
+                        Layout.topMargin: Theme.spacingXs
+                        text: L10n.t("wizard.watch_folder")
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeBody
+                        font.weight: Font.Medium
+                        color: Theme.textPrimary
+                        Layout.fillWidth: true
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: wfPickRow.implicitHeight + Theme.spacingSm * 2
+                        radius: Theme.radiusSm
+                        color: Theme.bgCanvas
+                        border.width: Theme.borderWidth
+                        border.color: Theme.border
+
+                        RowLayout {
+                            id: wfPickRow
+                            anchors.fill: parent
+                            anchors.margins: Theme.spacingSm
+                            spacing: Theme.spacingXs
+
+                            WakaruIcon {
+                                name: "folder"
+                                size: Theme.iconSm
+                                tint: root.selectedWatchFolder.length > 0 ? Theme.accent : Theme.textMuted
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                text: root.selectedWatchFolder.length > 0
+                                      ? root.selectedWatchFolder
+                                      : L10n.t("wizard.watch_folder_auto")
+                                font.family: root.selectedWatchFolder.length > 0 ? Theme.monoFontFamily : Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeCaption
+                                color: root.selectedWatchFolder.length > 0 ? Theme.textPrimary : Theme.textMuted
+                                elide: Text.ElideMiddle
+                            }
+
+                            WakaruButton {
+                                visible: root.selectedWatchFolder.length > 0
+                                iconName: "close"
+                                subtle: true
+                                compact: true
+                                onClicked: root.selectedWatchFolder = ""
+                            }
+
+                            WakaruButton {
+                                text: L10n.t("common.browse")
+                                iconName: "folder"
+                                compact: true
+                                onClicked: seriesWatchFolderDialog.open()
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Theme.spacingSm
+                        spacing: Theme.spacingSm
+
+                        Text {
+                            text: L10n.t("settings.series_context")
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeBody
+                            font.weight: Font.Medium
+                            color: Theme.textPrimary
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                        }
+
+                        WakaruButton {
+                            visible: TranslationBridge.hasApiConfigured
+                            text: L10n.t("ai.summary_btn")
+                            iconName: "sparkles"
+                            compact: true
+                            enabled: !TranslationBridge.busy && newSeriesNameInput.text.trim().length > 0
+                            onClicked: TranslationBridge.summarizeSeriesWithAi("__wizard_new__", newSeriesNameInput.text)
+                        }
+                    }
+
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: Theme.isCompact ? 1 : 2
+                        columnSpacing: Theme.spacingSm
+                        rowSpacing: Theme.spacingXs
+                        WakaruTextField {
+                            id: wizCtxChars
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            canvasFill: true
+                            placeholderText: L10n.t("settings.ctx_characters")
+                        }
+                        WakaruTextField {
+                            id: wizCtxTone
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            canvasFill: true
+                            placeholderText: L10n.t("settings.ctx_tone")
+                        }
+                    }
+
+                    WakaruTextField {
+                        id: wizCtxSynopsis
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        canvasFill: true
+                        placeholderText: L10n.t("settings.ctx_synopsis")
                     }
                 }
-
-                WakaruTextField {
-                    id: wizCtxSynopsis
-                    Layout.fillWidth: true
-                    canvasFill: true
-                    placeholderText: L10n.t("settings.ctx_synopsis")
-                }
-
-                Item { Layout.fillHeight: true }
             }
 
             // ==================== 1: LINK MAL / ANILIST (CREATE SERIES ONLY!) ====================

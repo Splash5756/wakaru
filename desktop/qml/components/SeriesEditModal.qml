@@ -86,6 +86,16 @@ Popup {
         }
     }
 
+    FolderDialog {
+        id: seriesFolderDialog
+        onAccepted: {
+            const p = LibraryBridge.urlToLocalFile(selectedFolder)
+            if (p.length > 0) {
+                LibraryBridge.setSeriesWatchFolder(root.seriesKey, p)
+            }
+        }
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: Theme.spacingMd
@@ -137,11 +147,12 @@ Popup {
 
             // ==================== TAB 1: Rename, Cover & MAL/AniList Link ====================
             ScrollView {
+                id: genScroll
                 clip: true
                 contentWidth: availableWidth
 
                 ColumnLayout {
-                    width: parent.width
+                    width: genScroll.availableWidth
                     spacing: Theme.spacingMd
 
                     // Cover + Rename row
@@ -177,6 +188,7 @@ Popup {
 
                         ColumnLayout {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             spacing: Theme.spacingXs
 
                             Text {
@@ -184,11 +196,13 @@ Popup {
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSizeCaption
                                 color: Theme.textMuted
+                                Layout.fillWidth: true
                             }
 
                             WakaruTextField {
                                 id: renameInput
                                 Layout.fillWidth: true
+                                Layout.minimumWidth: 0
                                 canvasFill: true
                                 onAccepted: LibraryBridge.renameSeries(root.seriesKey, renameInput.text)
                             }
@@ -205,10 +219,86 @@ Popup {
                                 }
 
                                 WakaruButton {
-                                    text: L10n.t("edit.change_cover")
+                                    text: Theme.isCompact ? L10n.t("edit.change_cover_short") : L10n.t("edit.change_cover")
                                     iconName: "image"
                                     compact: Theme.isCompact
                                     onClicked: coverFileDialog.open()
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle { Layout.fillWidth: true; height: Theme.borderWidth; color: Theme.border }
+
+                    // Linked Series Watch Folder (auto-created or custom!)
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.spacingXs
+
+                        Text {
+                            text: L10n.t("edit.watch_folder")
+                            font.family: Theme.displayFontFamily
+                            font.pixelSize: Theme.fontSizeSubtitle
+                            font.weight: Font.DemiBold
+                            color: Theme.textPrimary
+                            Layout.fillWidth: true
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: sfCol.implicitHeight + Theme.spacingSm * 2
+                            radius: Theme.radiusSm
+                            color: Theme.bgCanvas
+                            border.width: Theme.borderWidth
+                            border.color: Theme.border
+
+                            ColumnLayout {
+                                id: sfCol
+                                anchors.fill: parent
+                                anchors.margins: Theme.spacingSm
+                                spacing: Theme.spacingXs
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Theme.spacingXs
+
+                                    WakaruIcon {
+                                        name: "folder"
+                                        size: Theme.iconSm
+                                        tint: Theme.accent
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
+                                        text: (root.seriesInfo.watchFolder && root.seriesInfo.watchFolder.length > 0)
+                                              ? root.seriesInfo.watchFolder
+                                              : L10n.t("wizard.watch_folder_auto")
+                                        font.family: Theme.monoFontFamily
+                                        font.pixelSize: Theme.fontSizeCaption
+                                        color: Theme.textSecondary
+                                        elide: Text.ElideMiddle
+                                    }
+                                }
+
+                                Flow {
+                                    Layout.fillWidth: true
+                                    spacing: Theme.spacingXs
+
+                                    WakaruButton {
+                                        text: L10n.t("edit.change_folder")
+                                        iconName: "folder"
+                                        compact: true
+                                        onClicked: seriesFolderDialog.open()
+                                    }
+
+                                    WakaruButton {
+                                        text: L10n.t("edit.scan_folder")
+                                        iconName: "refresh"
+                                        compact: true
+                                        primary: true
+                                        onClicked: LibraryBridge.scanSeriesFolder(root.seriesKey)
+                                    }
                                 }
                             }
                         }
@@ -268,19 +358,23 @@ Popup {
                         }
                     }
 
-                    RowLayout {
+                    GridLayout {
                         Layout.fillWidth: true
-                        spacing: Theme.spacingSm
+                        columns: Theme.isCompact ? 1 : 2
+                        columnSpacing: Theme.spacingSm
+                        rowSpacing: Theme.spacingXs
 
                         WakaruTextField {
                             id: editCtxChars
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             canvasFill: true
                             placeholderText: L10n.t("settings.ctx_characters")
                         }
                         WakaruTextField {
                             id: editCtxTone
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             canvasFill: true
                             placeholderText: L10n.t("settings.ctx_tone")
                         }
@@ -289,6 +383,7 @@ Popup {
                     WakaruTextField {
                         id: editCtxSynopsis
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         canvasFill: true
                         placeholderText: L10n.t("settings.ctx_synopsis")
                     }

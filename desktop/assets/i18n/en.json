@@ -283,6 +283,16 @@
   "settings.concurrent_audio": "Play audiobooks while reading",
   "settings.concurrent_audio_desc": "Keep audiobook playback running in the background while reading.",
 
+  "edit.change_cover_short": "Cover",
+  "edit.watch_folder": "Series Watch Folder",
+  "edit.change_folder": "Change Folder",
+  "edit.scan_folder": "Scan",
+  "wizard.watch_folder": "Watch Folder (Optional)",
+  "wizard.watch_folder_auto": "Auto-create an empty folder for this series",
+  "wizard.clear_folder": "Clear",
+  "library.series_folders_desc": "Each series owns its own watch folder. Drop chapters into a series folder and rescan.",
+  "library.no_series_folders": "Create a series to automatically bind a dedicated watch folder.",
+
   "reader.page": "Page",
   "reader.mode_single": "Single",
   "reader.mode_double": "Double",
